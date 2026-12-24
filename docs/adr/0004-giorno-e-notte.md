@@ -1,6 +1,6 @@
 # ADR 0004: Giorno e notte
 
-- **Stato:** accettato
+- **Stato:** accettato; scelta delle gare, posta di notte e rivincite superate dall'[ADR 0015](0015-storia-garage-parcheggio.md)
 - **Data:** 2026-12-23
 - **Decisore:** Emanuele Porzio
 - **Riferimento:** [ADR 0003](0003-officina.md), di cui realizza le prime due voci rimandate, e [ADR 0002](0002-progressione.md), di cui sostituisce premi e sconfitte

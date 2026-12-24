@@ -1,6 +1,6 @@
 # ADR 0002: Progressione, garage e storia
 
-- **Stato:** accettato; upgrade e salvataggi superati dall'[ADR 0003](0003-officina.md), premi e sconfitte dall'[ADR 0004](0004-giorno-e-notte.md), durata e regole della storia dall'[ADR 0006](0006-secondo-passo.md), bilanciamento dall'[ADR 0008](0008-bot-di-traverso.md)
+- **Stato:** accettato; upgrade e salvataggi superati dall'[ADR 0003](0003-officina.md), premi e sconfitte dall'[ADR 0004](0004-giorno-e-notte.md), durata e regole della storia dall'[ADR 0006](0006-secondo-passo.md), bilanciamento dall'[ADR 0008](0008-bot-di-traverso.md), struttura e scopo della storia dall'[ADR 0015](0015-storia-garage-parcheggio.md)
 - **Data:** 2026-12-23
 - **Decisore:** Emanuele Porzio
 - **Riferimento:** [ADR 0001](0001-scelte-fondanti.md)

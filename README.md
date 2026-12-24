@@ -2,59 +2,81 @@
 
 > Prendi una strada di montagna chiusa al traffico, aggiungi un'auto ereditata male e nessuno che ti dica di andare a dormire.
 
-Gare nel browser, uno contro uno, su e giù per i passi del Ticino. Tuo zio lassù ha perso una gara e non ne ha mai parlato. Tu hai la sua Falena, 1500 crediti e la stessa scarsa propensione a lasciar perdere.
+Gare nel browser, uno contro uno, su e giù per i passi fra Ticino e Grigioni. Tuo zio lassù ha perso una gara ed è sparito. Ti restano la sua Falena, 1500 crediti, un garage ipotecato e la stessa scarsa propensione a lasciar perdere.
 
-![L'Infermiera è avanti di nove metri. Per ora](docs/immagini/gara.jpg)
+![Il Doganiere è avanti di tre metri. Lo sa](docs/immagini/gara.jpg)
 
 ## Che cos'è
 
-Di notte non vince chi arriva primo: vince chi resta in piedi. Ognuno ha una barra di energia. Se resti indietro la perdi, se abbracci un guardrail pure.
+Di giorno si corre per i soldi, di notte per le risposte. In mezzo c'è un garage, e un Banchiere che passa a guardarlo.
 
-Otto capitoli, ventiquattro rivali, otto boss, due passi: la Tremola, stretta e in pavé, e il Lucomagno, largo e veloce. Più avanti qualcuno cambia le regole: c'è chi vuole una gara a tempo, chi ti batte se ti stacca di ottanta metri e chi non fa entrare auto troppo potenti, perché rovinano la piazza. Chi batte un rivale si porta via un pezzo che nessun negozio vende. Chi batte un boss si porta via l'auto, e con lei il suo pessimo gusto in fatto di accessori. Chi perde paga, in crediti: auto e pezzi restano suoi.
+Otto capitoli, ventiquattro rivali, otto boss, cinque passi: Tremola, Novena, San Bernardino, Spluga e Lucomagno. Si aprono man mano che la storia ci porta. Più avanti qualcuno cambia le regole: c'è chi vuole una gara a tempo, chi ti batte se ti stacca di ottanta metri e chi non fa entrare auto troppo potenti, perché rovinano la piazza.
 
 I rivali guidano con la tua stessa fisica e senza aiutini. I primi vanno a passeggio. Gli ultimi mettono l'auto di traverso in ogni tornante, e guardarli dal retro è istruttivo: gli stop servono a farti sapere che stanno frenando dopo di te.
 
-La Tremola è quella vera, rilevata da swisstopo: 24 tornanti in poco più di quattro chilometri. L'abbiamo solo addolcita, perché con i raggi originali le auto in due non ci passavano, e il guardrail aveva già abbastanza clienti.
+Le strade sono quelle vere, rilevate da swisstopo. La Tremola ha 24 tornanti in poco più di quattro chilometri, lo Spluga ne impila dieci in circa uno. Le abbiamo solo addolcite, perché con i raggi originali le auto in due non ci passavano, e il guardrail aveva già abbastanza clienti.
+
+![San Bernardino in discesa: l'Assicuratrice copre tutto, tranne questo](docs/immagini/san-bernardino.jpg)
 
 ![Le auto dei boss: il portapacchi era compreso](docs/immagini/boss.jpg)
 
-## Il calendario
+## La giornata
 
-Si comincia il giorno 1, di mattina. Tre gare di giorno, tre di notte, poi il tempo passa. Conta in quanti giorni finisci la storia, e il titolo che ti becchi va da Fantasma della Tremola a Villeggiante.
+Si comincia il giorno 1, di mattina. Garage, parcheggio di giorno, parcheggio di notte, risveglio con il conto di come è andata. Conta in quanti giorni finisci la storia, e il titolo che ti becchi va da Fantasma della Tremola a Villeggiante.
 
-Nessuna scadenza: puoi metterci duecento giorni a scegliere i cerchi, nessuno ti giudica. Il titolo sì. L'officina non consuma tempo. Ricaricare la pagina a metà di una gara persa, invece, consuma la gara: ci abbiamo pensato prima di te.
+Al parcheggio ogni auto ferma è qualcuno con una proposta: cosa si corre, cosa vinci e cosa lasci.
+
+![Il Fornaio ha il pane in forno e, per ora, anche una marmitta che vuoi](docs/immagini/parcheggio.jpg)
+
+Ognuna si corre una volta, e una gara partita non si ricomincia. Ricaricare la pagina a metà la consuma lo stesso: ci abbiamo pensato prima di te.
+
+Per andare avanti c'è un tasto solo, N o Y. Se lasci sfide aperte ti chiede se sei sicuro, una volta. Nessuna scadenza: puoi metterci duecento giorni a scegliere i cerchi, nessuno ti giudica. Il titolo sì.
 
 ## Di giorno
 
-![Di giorno la Tremola offre un panorama magnifico, dicono](docs/immagini/giorno.jpg)
+![Di giorno il San Bernardino offre un panorama magnifico, dicono](docs/immagini/giorno.jpg)
 
-Quando i crediti finiscono, e finiscono, si corre alla luce del sole. Il sole non c'è: ci sono nebbia, nuvole basse e mucche.
+I crediti si fanno alla luce del sole. Il sole non c'è: ci sono nebbia, nuvole basse e mucche.
 
-- **Duelli** contro avversari della tua classe. Qui sì, vince chi arriva primo.
-- **Cronoscalate** da soli, con tre medaglie e il tuo record da rinfacciarti.
-- **Derapata:** da soli, sette tornanti, punti per ogni metro fatto di traverso. Il guardrail se li riprende.
-- **Coppe a tema:** solo trazione anteriore, solo turbo, solo sotto i 950 chili. Sette coppe da tre manche, così le altre auto del garage smettono di fissarti.
+- **Due duelli,** uno nella tua classe e uno contro chi ne ha una di più. Qui sì, vince chi arriva primo.
+- **Cronoscalata** da soli, con tre medaglie e il tuo record da rinfacciarti.
+- **Derapata:** da soli, sette tornanti della Tremola, punti per ogni metro fatto di traverso. Il guardrail se li riprende.
+- **Coppa a tema:** solo trazione anteriore, solo turbo, solo sotto i 950 chili. Sette coppe da tre manche, così le altre auto del garage smettono di fissarti.
 - **Solo crediti.** Niente pezzi, niente auto, niente gloria. In compenso ti pagano anche se perdi.
 
-Si entra nella propria classe o in una più veloce. Se l'auto va troppo forte, si smonta qualcosa.
-
-Si corre anche in discesa, dove i freni si scaldano. Il termometro è sul cruscotto; quando diventa rosso, il pedale diventa un'opinione.
+Si corre su mezza strada. In discesa i freni si scaldano: il termometro è sul cruscotto, e quando diventa rosso il pedale diventa un'opinione.
 
 Una freccia annuncia la prossima curva, dal verde al rosso. Il rosso non è un suggerimento.
 
+## Di notte
+
+Non vince chi arriva primo: vince chi resta in piedi. Ognuno ha una barra di energia. Se resti indietro la perdi, se abbracci un guardrail pure.
+
+Al parcheggio ci sono due tizi di passaggio, che giocano soltanto crediti, due rivali e un boss che non si muove finché non hai battuto gli altri due. Chi batte un rivale si porta via un pezzo che nessun negozio vende. Chi batte un boss si porta via l'auto, con il suo pessimo gusto in fatto di accessori, e un indizio da appendere al muro.
+
+La posta non è facoltativa: contro un rivale va **l'ultimo pezzo speciale che hai vinto**. Se perdi se lo monta, si vede, e lo restituisce solo quando lo batti. Chi non ne ha paga in crediti. Le auto restano tue.
+
 ## Il replay
 
-![Il tubo sul tetto è un telescopio. Non aiuta in curva](docs/immagini/replay.jpg)
+![Da qui si vede benissimo dove hai frenato. Tardi](docs/immagini/replay.jpg)
 
 A fine gara si preme "Rivedi" e la si riguarda dalle telecamere a bordo strada. Utile per capire dove hai sbagliato, o per dare la colpa all'altro con le prove in mano.
 
-## L'officina
+## Il garage
 
 Le gare durano pochi minuti. Il resto del tempo lo passi qui, a convincerti che il problema era l'assetto.
 
+Il garage è ipotecato. Il Banchiere accetta cinque rate, senza scadenza e senza interessi: ogni rata riporta qualcosa, a cominciare dalla corrente. Pagarlo non serve per finire la storia. Cambia come finisce.
+
+![Il garage. L'auto è tua, i muri no](docs/immagini/garage.jpg)
+
 ![Turbina con atto notarile, prima e dopo](docs/immagini/officina.jpg)
 
-- **Pezzi da montare e smontare** in sette punti dell'auto. Si vedono, si provano prima di pagare e tornano in magazzino. Con una turbina arrivano il manometro, che non serve a niente ed è bellissimo, il sibilo e lo sbuffo quando molli il gas. Tarantola e Cervo ce l'hanno di fabbrica.
+- **Il computer:** pezzi, auto usate, banca e messaggi. Quello che ordini è già in garage prima che tu abbia chiuso la pagina.
+
+  ![Turbina Ricambi: spedizione gratuita, perché abita nel furgone](docs/immagini/computer.jpg)
+
+- **Pezzi da montare e smontare** in sette punti dell'auto. Si vedono e tornano sullo scaffale. Con una turbina arrivano il manometro, che non serve a niente ed è bellissimo, il sibilo e lo sbuffo quando molli il gas. Tarantola e Cervo ce l'hanno di fabbrica.
 - **Classi da E a S**, decise dal cronometro: un collaudatore automatico sale la Tremola con la tua auto e il tempo parla da solo.
 - **Tre schede di assetto** per auto, per passare da una classe all'altra con un clic.
 - **Regolazioni fini** di rapporti, freni, altezza e barre. Le sbloccano i pezzi giusti, e c'è un tasto per tornare indietro e dare la colpa alle gomme.
@@ -64,7 +86,9 @@ Le gare durano pochi minuti. Il resto del tempo lo passi qui, a convincerti che 
 - **Il Turbina,** il meccanico. Ripara tutto e commenta tutto. Se sei al verde ti rappezza l'auto gratis, ma ci mette fino a domani.
 - **Giro di prova:** due tornanti e si torna ai ferri.
 
-![Le spie si erano accese una gara fa](docs/immagini/guasti.jpg)
+Riparare non consuma tempo. L'unica eccezione è il rappezzo gratis.
+
+![La spia si era accesa una gara fa](docs/immagini/guasti.jpg)
 
 ## Avvio
 
@@ -87,10 +111,11 @@ Le modifiche ai sorgenti si vedono subito nel browser. Dopo aver cambiato `packa
 | Frecce o WASD | Levetta sinistra, grilletti | Sterzo, gas, freno e retromarcia |
 | Spazio | A o RB | Freno a mano |
 | C | Y | Telecamera |
-| R | Back | Ricomincia. A gara partita passa dalla pausa, perché costa |
+| N | Y, nei menu | Avanti: parcheggio, notte, risveglio |
+| R | Back | Ricomincia, finché non si è partiti. Dopo, mette in pausa |
 | Esc o P | Start | Pausa |
 
-Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietro. In officina i dorsali cambiano scheda e la levetta destra gira l'auto. Il browser vede il controller solo dopo che hai premuto un tasto; la schermata iniziale dice quale ha trovato.
+Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietro. In garage i dorsali cambiano scheda e la levetta destra gira l'auto. Il browser vede il controller solo dopo che hai premuto un tasto; la schermata iniziale dice quale ha trovato.
 
 ## Struttura
 
@@ -99,6 +124,7 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | `src/sim/` | Simulazione pura a 120 Hz: strada, auto, contatti, bot, gara. Non importa three.js né usa il DOM |
 | `src/game/` | Catalogo, pezzi, classi, usura, storia, economia e salvataggi. Funzioni pure, tranne `storage.ts` e `ratings.ts` |
 | `src/render/` | three.js: legge lo stato, non lo modifica. `carAssets.ts` carica i modelli, `carModel.ts` li monta con colori, pezzi e kit |
+| `src/assets/storia/` | Immagini dell'introduzione |
 | `src/assets/cars/` | Modelli delle auto (`.glb`) e relative misure (`models.json`). Sono file generati: non vanno modificati a mano |
 | `tools/auto/` | Generatore dei modelli, in Python. Serve solo per cambiarne la forma |
 | `src/ui/`, `src/input/` | HUD e menu, comandi |
@@ -120,12 +146,18 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | Battute del Turbina | `src/game/mechanic.ts` |
 | Colori del quadrante, auto per auto | `src/ui/dials.ts` |
 | Voce del motore, auto per auto | `src/audio/voices.ts` |
-| Rivali, boss, premi e dialoghi | `src/game/story.ts` |
+| Rivali, boss, premi, dialoghi e strada di ogni capitolo | `src/game/story.ts` |
+| Chi c'è al parcheggio | `src/game/lot.ts` |
+| Battute di chi si incontra | `src/game/people.ts` |
+| Rate, messaggi al computer, introduzione | `src/game/home.ts` |
+| Indizi | `src/game/clues.ts` |
+| Scene del garage e del parcheggio | `src/render/room.ts`, `src/render/lot.ts` |
+| Parcheggio, computer, muro e banco di lavoro | `src/ui/yard.ts`, `computer.ts`, `wall.ts`, `bench.ts` |
 | Avversari, tempi e premi di giorno | `src/game/day.ts` |
-| Gare per giornata e titoli finali | `src/game/calendar.ts` |
+| Calendario e titoli finali | `src/game/calendar.ts` |
 | Strade e versi di marcia | `src/game/courses.ts` |
-| Forma della Tremola: tratto, raggio minimo, distanza fra le rampe | `tools/passi/passi.json`, poi rigenerare |
-| Pavé e numerazione delle curve della Tremola | `src/sim/tremola.ts` |
+| Forma delle strade: tratto, raggio minimo, distanza fra le rampe | `tools/passi/passi.json`, poi rigenerare |
+| Pavé e numerazione delle curve, strada per strada | `src/sim/tremola.ts` e gli altri file di passo |
 | Punti e soglie della derapata | `src/game/drift.ts` |
 | Freni che si scaldano | `src/sim/brakes.ts` |
 | Coppe a tema, regole e avversari | `src/game/cups.ts` |
@@ -170,16 +202,18 @@ Finché il gioco è in costruzione, una versione nuova può azzerarli. Avvisa, m
 
 ## Ancora provvisorio
 
-- **Tracciati:** la Tremola è rilevata, il Lucomagno è ancora disegnato a mano. I tornanti sono numerati in attesa dei nomi reali.
-- **Tempi sulla Tremola:** classi, medaglie e ritmo dei rivali sono da ritarare. I vecchi record restano, ma valgono per un'altra strada.
-- **Schermate:** mostrano ancora la Tremola di prima.
+- **Tempi:** classi, medaglie di tutte le strade e ritmo dei rivali aspettano una taratura sui tempi veri.
+- **Soldi e titoli:** prezzi delle rate e soglie dei titoli possono cambiare.
+- **Spluga:** c'è solo il versante svizzero.
+- **Difficoltà:** ce n'è una sola.
+- **Telefono:** il banco di lavoro è pensato per uno schermo largo.
 
-Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md).
+Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md), [gli altri passi](docs/adr/0014-altri-passi.md), [storia, garage e parcheggio](docs/adr/0015-storia-garage-parcheggio.md).
 
 Il codice l'ha scritto Claude Code. Le idee, le pretese e i guardrail piegati nei collaudi sono di un essere umano.
 
 ## Licenza
 
-[AGPL-3.0-only](LICENSE): se lo metti in rete modificato, pubblichi le modifiche. Nel gioco c'è una sola libreria, [three.js](https://threejs.org), con licenza MIT. I modelli delle auto escono dal generatore in `tools/auto/`, i suoni dal codice in `src/audio/`, i caratteri sono quelli del sistema. Auto e personaggi sono inventati; le strade no.
+[AGPL-3.0-only](LICENSE): se lo metti in rete modificato, pubblichi le modifiche. Nel gioco c'è una sola libreria, [three.js](https://threejs.org), con licenza MIT. I modelli delle auto escono dal generatore in `tools/auto/`, i suoni dal codice in `src/audio/`, le immagini dell'introduzione sono scene del gioco, i caratteri sono quelli del sistema. Auto e personaggi sono inventati; le strade no.
 
 Dati delle strade e del terreno. Fonte: Ufficio federale di topografia swisstopo ([condizioni d'uso](https://www.swisstopo.admin.ch/ogd-conditions)).

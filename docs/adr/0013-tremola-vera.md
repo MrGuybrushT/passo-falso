@@ -1,6 +1,6 @@
 # ADR 0013: La Tremola vera
 
-- **Stato:** accettato
+- **Stato:** accettato; il formato disegnato per il Lucomagno è superato dall'[ADR 0014](0014-altri-passi.md)
 - **Data:** 2026-12-24
 - **Decisore:** Emanuele Porzio
 - **Riferimento:** [ADR 0001](0001-scelte-fondanti.md), di cui supera la planimetria da OpenStreetMap per le strade svizzere

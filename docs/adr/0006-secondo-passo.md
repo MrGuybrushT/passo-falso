@@ -1,6 +1,6 @@
 # ADR 0006: Secondo passo e storia lunga
 
-- **Stato:** accettato
+- **Stato:** accettato; Lucomagno disegnato a mano superato dall'[ADR 0014](0014-altri-passi.md), strade dei capitoli, apertura dei passi e formato dei salvataggi dall'[ADR 0015](0015-storia-garage-parcheggio.md)
 - **Data:** 2026-12-23
 - **Decisore:** Emanuele Porzio
 - **Riferimento:** [ADR 0002](0002-progressione.md) per la storia, [ADR 0005](0005-calendario-discesa-derapata.md) per il calendario

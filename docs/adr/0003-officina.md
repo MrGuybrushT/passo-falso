@@ -1,6 +1,6 @@
 # ADR 0003: Pezzi, classi e officina
 
-- **Stato:** accettato
+- **Stato:** accettato; officina, negozio e perdita dei pezzi unici superati in parte dall'[ADR 0015](0015-storia-garage-parcheggio.md)
 - **Data:** 2026-12-23
 - **Decisore:** Emanuele Porzio
 - **Riferimento:** [ADR 0002](0002-progressione.md), di cui sostituisce upgrade e salvataggi

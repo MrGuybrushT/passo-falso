@@ -1,6 +1,6 @@
 # ADR 0005: Calendario, discesa e derapata
 
-- **Stato:** accettato
+- **Stato:** accettato; tre gare per mezza giornata superate dall'[ADR 0015](0015-storia-garage-parcheggio.md), soglie e campagna simulata da rivedere
 - **Data:** 2026-12-23
 - **Decisore:** Emanuele Porzio
 - **Riferimento:** [ADR 0004](0004-giorno-e-notte.md), di cui completa il giorno e la notte
