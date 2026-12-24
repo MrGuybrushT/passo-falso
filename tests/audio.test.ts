@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cars from '../src/data/cars.json';
-import { RATE, crash, engineLoop, failingTurbine, popoff, regimes, scrape } from '../src/audio/synth';
+import { knock } from '../src/audio/hits';
+import { RATE, engineLoop, failingTurbine, popoff, regimes, scrape } from '../src/audio/synth';
 import { VOICES, voiceOf } from '../src/audio/voices';
 
 const rms = (x: Float32Array): number => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
@@ -65,20 +66,12 @@ describe('suono della turbina', () => {
 });
 
 describe('suono degli urti', () => {
-  const late = (x: Float32Array): number => rms(x.subarray(RATE * 0.2, RATE * 0.3)) / rms(x.subarray(0, RATE * 0.1));
-
-  it('il colpo parte subito, si spegne e non satura', () => {
-    for (const against of ['rail', 'car'] as const) for (const seed of [1, 2, 3]) {
-      const x = crash(against, seed);
-      expect(top(x)).toBeCloseTo(0.9, 3);
-      expect(top(x.subarray(0, RATE * 0.03))).toBeGreaterThan(0.6);
-      expect(Math.abs(x[x.length - 1]!)).toBeLessThan(0.001);
-      expect(crash(against, seed)).toEqual(x);
-    }
-  });
-
-  it('il guardrail risuona, la carrozzeria no', () => {
-    for (const seed of [1, 2, 3]) expect(late(crash('rail', seed))).toBeGreaterThan(3 * late(crash('car', seed)));
+  it('uno sfioramento non batte, poi il colpo cresce con la botta', () => {
+    expect(knock(0.3)).toBeNull();
+    expect(knock(1.5)).toEqual({ force: 'soft', gain: 1 });
+    expect(knock(5)).toEqual({ force: 'hard', gain: 1 });
+    for (const [weak, strong] of [[0.7, 2.4], [2.6, 9]] as const) expect(knock(strong)!.gain).toBeGreaterThan(knock(weak)!.gain);
+    for (const s of [0.6, 2.4, 2.6, 40]) expect(knock(s)!.gain).toBeLessThan(1.3);
   });
 
   it('lo striscio è continuo e senza giunta', () => {

@@ -194,52 +194,6 @@ export function failingTurbine(): Float32Array {
   return peak(out, 0.8);
 }
 
-/** Contro cosa si è sbattuto. */
-export type Obstacle = 'rail' | 'car';
-
-/** Modi propri: frequenza, livello, secondi in cui si spengono. La lamiera del guardrail risuona, la carrozzeria si accartoccia. */
-const MODES: Record<Obstacle, readonly (readonly [hz: number, level: number, decay: number])[]> = {
-  rail: [[196, 1, 0.16], [337, 0.9, 0.2], [563, 0.8, 0.24], [911, 0.6, 0.22], [1487, 0.45, 0.17], [2390, 0.3, 0.12], [3720, 0.18, 0.08]],
-  car: [[148, 1, 0.07], [231, 1, 0.08], [372, 0.8, 0.07], [610, 0.55, 0.05], [1040, 0.3, 0.035]],
-};
-
-/** Un colpo secco. Semi diversi danno varianti dello stesso urto. */
-export function crash(against: Obstacle, seed: number): Float32Array {
-  const rail = against === 'rail';
-  const random = randomFrom(900 + seed * 2 + (rail ? 1 : 0));
-  const n = Math.round((rail ? 0.9 : 0.5) * RATE);
-  const out = new Float32Array(n);
-  // Il botto: grave, breve, scende di tono mentre la struttura cede.
-  let turn = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / RATE;
-    turn += (2 * Math.PI * (62 + 110 * Math.exp(-t / 0.03))) / RATE;
-    out[i] = Math.sin(turn) * Math.min(1, t / 0.002) * Math.exp(-t / (rail ? 0.06 : 0.085));
-  }
-  for (const [hz, level, decay] of MODES[against]) {
-    const step = (2 * Math.PI * hz * (0.97 + 0.06 * random())) / RATE;
-    const phase = random() * 2 * Math.PI;
-    for (let i = 0; i < n; i++) {
-      const t = i / RATE;
-      out[i]! += 0.5 * level * Math.sin(step * i + phase) * Math.min(1, t / 0.001) * Math.exp(-t / decay);
-    }
-  }
-  // Schianti fitti all'inizio e poi radi: bulloni e paletti da una parte, plastica e vetri dall'altra.
-  const bright = resonator(rail ? 2600 : 1900, rail ? 1.4 : 0.8);
-  const spread = rail ? 0.09 : 0.06;
-  let crackle = 0;
-  const fall = Math.exp(-1 / (RATE * (rail ? 0.004 : 0.0025)));
-  for (let i = 0; i < n; i++) {
-    const t = i / RATE;
-    if (random() < (rail ? 0.012 : 0.03) * Math.exp(-t / spread)) crackle += random() * Math.exp(-t / (spread * 2));
-    out[i]! += 2.2 * bright(crackle * (random() * 2 - 1));
-    crackle *= fall;
-  }
-  const tail = Math.round(0.03 * RATE);
-  for (let i = 0; i < tail; i++) out[n - 1 - i]! *= i / tail;
-  return peak(out.map((v) => Math.tanh(0.9 * v)), 0.9);
-}
-
 /** Fiancata che gratta lungo il guardrail: attrito a scatti sulla lamiera. Si ripete senza giunta. */
 export function scrape(): Float32Array {
   const random = randomFrom(41);

@@ -1,7 +1,8 @@
 import { boostTarget } from '../ui/dash';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
-import { RATE, crash, engineLoop, failingTurbine, popoff, regimes, scrape, type Obstacle } from './synth';
+import { HIT_FILES, knock, type Force, type Obstacle } from './hits';
+import { RATE, engineLoop, failingTurbine, popoff, regimes, scrape } from './synth';
 import { voiceOf } from './voices';
 
 /** Lo stesso motore a un certo regime, in tiro e in rilascio. */
@@ -29,13 +30,10 @@ interface Playing {
 /** Sotto questa pressione, in bar, la valvola non ha niente da sfogare. */
 const POP_FROM = 0.25;
 
-/** Velocità d'urto, in m/s, da cui si sente un colpo oltre allo striscio. */
-const KNOCK_FROM = 0.6;
-
 /** Volume dello striscio a piena velocità. */
 const SCRAPE = 0.5;
 
-/** Motore, turbina, gomme e urti. I timbri sono calcolati in `synth.ts`, qui si mescolano (ADR 0010). */
+/** Motore, turbina, gomme e urti, mescolati (ADR 0010). I timbri sono calcolati in `synth.ts`; solo i colpi sono registrati. */
 export class EngineAudio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -59,7 +57,8 @@ export class EngineAudio {
   private failingGain!: GainNode;
   private pops: (AudioBuffer | null)[] = [];
 
-  private crashes!: Record<Obstacle, AudioBuffer[]>;
+  private readonly crashes = new Map<string, AudioBuffer>();
+  private lastHit: GainNode | null = null;
   private hitAt = -1;
   private hitStrength = 0;
   private scraper!: AudioBufferSourceNode;
@@ -96,8 +95,7 @@ export class EngineAudio {
     this.failing.connect(this.failingGain);
     this.pops = [null, ...[1, 2, 3].map((stage) => this.buffer(popoff(stage)))];
 
-    const takes = (against: Obstacle): AudioBuffer[] => [1, 2, 3].map((seed) => this.buffer(crash(against, seed)));
-    this.crashes = { rail: takes('rail'), car: takes('car') };
+    for (const against of ['rail', 'car'] as const) for (const force of ['soft', 'hard'] as const) void this.load(against, force);
     this.scraping = this.gain(0, this.master);
     this.scraper = this.loop(this.buffer(scrape()));
     this.scraper.connect(this.scraping);
@@ -220,17 +218,31 @@ export class EngineAudio {
       this.scraper.playbackRate.setTargetAtTime(0.75 + 0.4 * clamp(speed / 40, 0, 1), t, 0.05);
     }
     // Un urto dura più passi: conta come nuovo solo dopo un attimo, o se è ben più forte.
-    if (strength < KNOCK_FROM || (t < this.hitAt + 0.16 && strength < this.hitStrength * 1.5)) return;
+    const hit = knock(strength);
+    if (!hit || (t < this.hitAt + 0.16 && strength < this.hitStrength * 1.5)) return;
+    const buffer = this.crashes.get(against + hit.force);
+    if (!buffer) return;
     this.hitAt = t;
     this.hitStrength = strength;
-    const force = clamp((strength - KNOCK_FROM) / 5, 0, 1);
-    const takes = this.crashes[against];
+    // Un colpo nuovo copre la coda del precedente, invece di sommarsi.
+    this.lastHit?.gain.setTargetAtTime(0, t, 0.03);
     const source = this.ctx.createBufferSource();
-    source.buffer = takes[Math.floor(Math.random() * takes.length)]!;
-    // Le botte forti sono più gravi e più ricche di acuti.
-    source.playbackRate.value = 1.12 - 0.2 * force + 0.08 * Math.random();
-    source.connect(this.filter('lowpass', 1400 + 9000 * force, 0.7)).connect(this.gain(0.3 + 0.7 * Math.sqrt(force), this.master));
+    source.buffer = buffer;
+    // Mai due volte identico.
+    source.playbackRate.value = 0.96 + 0.08 * Math.random();
+    this.lastHit = this.gain(hit.gain, this.master);
+    source.connect(this.lastHit);
     source.start();
+  }
+
+  /** Se un file non arriva, quel colpo resta muto e il gioco va avanti. */
+  private async load(against: Obstacle, force: Force): Promise<void> {
+    try {
+      const file = await fetch(HIT_FILES[against][force]);
+      this.crashes.set(against + force, await this.ctx!.decodeAudioData(await file.arrayBuffer()));
+    } catch (error) {
+      console.warn('Suono degli urti non caricato', error);
+    }
   }
 
   private gain(value: number, to: AudioNode): GainNode {
