@@ -22,15 +22,22 @@ export function moveFocus(dx: number, dy: number): void {
     const score = Math.max(0, ahead) + side * 3 + centre * 0.3;
     if (score < bestScore) [best, bestScore] = [b, score];
   }
-  best?.focus();
+  if (!best) return;
+  best.focus();
+  best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Nel parcheggio basta passare su un'auto per vedere cosa propone.
+  if (best.dataset['hover'] !== undefined) best.click();
 }
 
 const visible = (selector: string): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>(selector);
 
 /** Il pulsante che riporta indietro, dal più vicino al più lontano. */
-export const goBack = (): void => (visible('[data-act="back"]') ?? visible('[data-act="undress"]') ?? visible('[data-act="cancel"]') ?? visible('[data-act="resume"]') ?? visible('.bar [data-act="home"], .bench-top [data-act="home"]'))?.click();
+export const goBack = (): void => (visible('[data-act="back"]') ?? visible('[data-act="undress"]') ?? visible('[data-act="cancel"]') ?? visible('[data-act="resume"]') ?? visible('.back, .bar [data-act="home"]'))?.click();
 
-/** In officina i dorsali cambiano scheda di assetto. */
+/** Il tasto unico che manda avanti la giornata, dove c'è. */
+export const goForward = (): void => visible('.go:enabled')?.click();
+
+/** I dorsali cambiano scheda: assetti sul banco, pagine al computer. */
 export function nextTab(step: 1 | -1): void {
   const tabs = [...root.querySelectorAll<HTMLButtonElement>('.tab')];
   const i = tabs.findIndex((t) => t.getAttribute('aria-pressed') === 'true');

@@ -14,7 +14,7 @@ export interface Appearance {
   look: Look;
   /** I pezzi montati si vedono sull'auto. */
   tuning?: Tuning;
-  /** Scatti di altezza regolati in officina. */
+  /** Scatti di altezza regolati sul banco. */
   height?: number;
   /** 1 lavata, 0 coperta di polvere. */
   clean?: number;

@@ -2,24 +2,25 @@ import { carById } from '../game/catalog';
 import { LOOK_NAMES, LOOK_OPTIONS, PAINTS, type Look } from '../game/look';
 import { classOf, toNextClass } from '../game/rating';
 import {
-  SHEETS, activeCar, bodyCost, buyLook, buyPart, canPatch, doJob, fixBody, jobCost, locate, lookPrice, mount, patchCar, resetKnobs, sellSpare,
+  SHEETS, activeCar, bodyCost, buyLook, canPatch, doJob, fixBody, jobCost, locate, lookPrice, mount, patchCar, resetKnobs, sellSpare,
   setKnob, sheetOf, spareValue, specOf, stageOnSale, stageSeller, useSheet, type OwnedCar, type Save,
 } from '../game/save';
 import { worst } from '../game/damage';
 import { BODY_DONE, MECHANIC, PATCH_OFFER, TURBO_FITTED, greeting, jobDone, patchDone } from '../game/mechanic';
+import { unlocked } from '../game/home';
 import { rivalById } from '../game/story';
-import { TROPHIES } from '../game/trophies';
+import { CRATE, TROPHIES } from '../game/trophies';
 import {
   KNOBS, KNOB_INFO, KNOB_RANGE, PARTS, PART_INFO, activeSettings, horsepower, knobUnlocked, partName, partPrice, trophyOf, tuned, turbineSize,
   type Knob, type Part, type PartRef,
 } from '../game/tuning';
 import { JOBS, JOB_INFO, WARN, WEAR_KEYS, faultsOf, isBroken, jobNeeded, stranded, type Fault, type Job, type WearKey } from '../game/wear';
 import { formatTime } from './hud';
-import { beginScreen, button, classTag, credits, liveText, render, when, type MenuHost } from './screen';
+import { beginScreen, button, classTag, credits, inline, liveText, render, when, type MenuHost } from './screen';
 
 export type BenchMode = 'parts' | 'knobs' | 'look' | 'care' | 'store';
 
-const MODES: [BenchMode, string][] = [['parts', 'Pezzi'], ['knobs', 'Regolazioni'], ['look', 'Estetica'], ['care', 'Manutenzione'], ['store', 'Magazzino']];
+const MODES: [BenchMode, string][] = [['parts', 'Pezzi'], ['knobs', 'Regolazioni'], ['look', 'Estetica'], ['care', 'Manutenzione'], ['store', 'Scaffale']];
 
 const WEAR_NAMES: Record<WearKey, string> = { oil: 'Olio', engine: 'Motore', turbo: 'Turbina', clutch: 'Frizione', tyres: 'Gomme', brakes: 'Freni', alignment: 'Convergenza', clean: 'Pulizia' };
 
@@ -55,9 +56,16 @@ export function troubles(c: OwnedCar): string[] {
   return [...dead.map((k) => WEAR_FAULT[k]), ...tired.map((k) => WEAR_TROUBLE[k])];
 }
 
-const theName = (id: string): string => { const { name } = rivalById(id); return `${name[0]!.toLowerCase()}${name.slice(1)}`; };
+const theName = (id: string): string => inline(rivalById(id).name);
 
-/** L'officina: l'auto al centro, i numeri a sinistra, il lavoro a destra. */
+/** Dove sta un pezzo unico che non è nostro. */
+function keeper(s: Save, id: string): string {
+  if (id === CRATE) return 'Nella cassa dello zio';
+  const thief = Object.keys(s.lost).find((r) => s.lost[r]!.includes(id));
+  return thief ? `Te l'ha preso ${theName(thief)}` : `Lo tiene ${theName(id)}`;
+}
+
+/** Il lavoro sull'auto: lei al centro, i numeri a sinistra, i pezzi a destra. */
 export class Bench {
   private mode: BenchMode = 'parts';
   private slot: Part | null = null;
@@ -68,7 +76,7 @@ export class Bench {
   /** Ultima battuta del meccanico; null finché non ha fatto niente. */
   private said: string | null = null;
 
-  constructor(private readonly host: MenuHost, private readonly home: () => void) {}
+  constructor(private readonly host: MenuHost, private readonly home: () => void, private readonly order: (slot: Part, stage: number) => void) {}
 
   open(mode: BenchMode = this.mode, message = ''): void {
     this.mode = mode;
@@ -79,6 +87,14 @@ export class Bench {
     this.said = null;
     this.host.focus(null);
     this.draw(`button[data-act="mode"][data-value="${mode}"]`);
+  }
+
+  /** Apre un punto preciso, col pezzo già in prova: ci si arriva dal computer appena ordinato. */
+  openPart(slot: Part, stage: number): void {
+    this.open('parts');
+    this.pick(slot);
+    this.trial = stage;
+    this.draw('.dock button:enabled');
   }
 
   private get save(): Save {
@@ -106,7 +122,7 @@ export class Bench {
 
     render(
       `bench-${this.mode}-${this.slot ?? ''}`,
-      `<header class="bench-top">${button('home', 'Indietro', { kind: 'quiet' })}<h2>${model.name}</h2><div class="tabs">${tabs}</div>${when(s)}<b class="money">${credits(s.money)}</b></header>
+      `<header class="bench-top">${button('home', 'Indietro', { kind: 'quiet back' })}<h2>${model.name}</h2><div class="tabs">${tabs}</div>${when(s)}<b class="money">${credits(s.money)}</b></header>
        <aside class="bench-side bench-left">${this.numbers(car, next)}</aside>
        <div class="bench-stage" data-orbit>${this.mode === 'parts' ? pins : ''}</div>
        <aside class="bench-side bench-right">${this.message ? `<p class="message" role="status">${this.message}</p>` : ''}${right}</aside>
@@ -119,8 +135,8 @@ export class Bench {
         slot: (p) => this.pick(p as Part),
         back: () => { const was = this.slot; this.open('parts'); this.refocus(`.slots button[data-value="${was}"]`); },
         try: (v) => { this.trial = /^\d$/.test(v) ? Number(v) : v; this.message = ''; this.draw(`button[data-act="try"][data-value="${v}"]`); },
-        fit: () => this.commit(mount(s, car.id, this.slot!, this.trial!)),
-        buy: () => { this.message = this.slot === 'turbo' ? `${MECHANIC}: «${TURBO_FITTED}»` : ''; this.commit(buyPart(s, car.id, this.slot!, Number(this.trial))); },
+        fit: () => { this.message = this.slot === 'turbo' && this.trial !== 0 ? `${MECHANIC}: «${TURBO_FITTED}»` : ''; this.commit(mount(s, car.id, this.slot!, this.trial!)); },
+        order: () => this.order(this.slot!, Number(this.trial)),
         knob: (v) => {
           const [knob, step] = v.split(':') as [Knob, string];
           this.host.setSave(setKnob(s, car.id, knob, car.settings[knob] + Number(step)));
@@ -225,7 +241,7 @@ export class Bench {
     const where = (ref: PartRef): string | null => {
       const place = locate(s, car, slot, ref);
       if (place === 'fitted') return 'Montato';
-      if (place === 'stored') return ref === 0 ? 'Sempre tuo' : 'In magazzino';
+      if (place === 'stored') return ref === 0 ? 'Sempre tuo' : 'Sullo scaffale';
       return place === 'missing' ? null : `Su ${carById(place.car.model).name}`;
     };
     const stages = [1, 2, 3].map((stage) => {
@@ -235,16 +251,16 @@ export class Bench {
     }).join('');
     const trophies = TROPHIES.filter((t) => t.slot === slot).map((t) => {
       const own = where(t.id);
-      return own ? option(t.id, own) : `<button class="item won" disabled><span>Pezzo unico</span><small>Lo tiene ${theName(t.id)}</small></button>`;
+      return own ? option(t.id, own) : `<button class="item won" disabled><span>Pezzo unico</span><small>${keeper(s, t.id)}</small></button>`;
     }).join('');
     const place = locate(s, car, slot, pickRef);
     const cost = typeof pickRef === 'number' && pickRef > 0 ? partPrice(price, slot, pickRef) : 0;
     const go = place === 'fitted' ? button('fit', 'Montato', { kind: 'primary', disabled: true })
       : place === 'stored' ? button('fit', pickRef === 0 ? 'Smonta' : 'Monta', { kind: 'primary' })
-        : place === 'missing' ? button('buy', cost > s.money ? `Ti mancano ${credits(cost - s.money)}` : `Compra e monta per ${credits(cost)}`, { kind: 'primary', disabled: cost > s.money })
+        : place === 'missing' ? button('order', `Ordina al computer, ${credits(cost)}`, { kind: 'primary' })
           : button('fit', `Togli da ${carById(place.car.model).name} e monta`, { kind: 'primary' });
     return `<div class="bar">${button('back', 'Tutti i pezzi', { kind: 'quiet' })}</div><h3>${PART_INFO[slot].name}</h3>
-      <div class="list options">${option(0, where(0)!)}${stages}</div><h4>Vinti di notte</h4><div class="list options">${trophies}</div>
+      <div class="list options">${option(0, where(0)!)}${stages}</div><h4>Pezzi unici</h4><div class="list options">${trophies}</div>
       <div class="card dock"><p><b>${partName(slot, pickRef)}</b><br><span class="dim">${trophyOf(pickRef)?.note ?? PART_INFO[slot].effect}</span></p>${go}</div>`;
   }
 
@@ -265,7 +281,7 @@ export class Bench {
 
   private lookPanel(s: Save, car: OwnedCar, look: Look): string {
     const slots = (['paint', 'rims', 'wing'] as const).map((slot) => {
-      const options = LOOK_OPTIONS[slot].map((o) => {
+      const options = LOOK_OPTIONS[slot].filter((o) => !('booth' in o) || unlocked(s, 'booth')).map((o) => {
         const paint = slot === 'paint' ? PAINTS.find((p) => p.id === o.id)! : null;
         const inner = paint
           ? `<span class="swatch" style="background:linear-gradient(${paint.upper} 62%, ${paint.lower} 62%)"></span><span class="sr">${o.name}</span>` : o.name;
@@ -280,7 +296,7 @@ export class Bench {
     const confirm = changed.length === 0 ? '' : `<div class="card dock row">
       ${button('dress', total > s.money ? `Ti mancano ${credits(total - s.money)}` : total === 0 ? 'Monta' : `Monta per ${credits(total)}`, { kind: 'primary', disabled: total > s.money })}
       ${button('undress', 'Lascia com\'era')}</div>`;
-    return `${slots}<p class="dim small">Cerchi e alettoni comprati restano di quest'auto: si rimontano gratis.</p>${confirm}`;
+    return `${slots}<p class="dim small">Cerchi e alettoni comprati restano di quest'auto: si rimontano gratis.${unlocked(s, 'booth') ? '' : ' Altri quattro colori aspettano la cabina, terza rata del garage.'}</p>${confirm}`;
   }
 
   private carePanel(s: Save, car: OwnedCar): string {
@@ -290,28 +306,28 @@ export class Bench {
       return meter(WEAR_NAMES[k], v, low);
     }).join('');
     const jobs = JOBS.filter((j) => (j === 'rebuild' ? isBroken(car.wear) : j === 'turbo' ? hasTurbine(car) : j !== 'service' || !isBroken(car.wear))).map((j) => {
-      const cost = jobCost(car, j);
+      const cost = jobCost(s, car, j);
       const needed = jobNeeded(car.wear, j);
       return button('job', `<span>${JOB_INFO[j].name}</span><small>${needed ? credits(cost) : 'A posto'}</small>`, { value: j, kind: 'item', disabled: !needed || cost > s.money });
     }).join('');
-    const bill = bodyCost(car);
+    const bill = bodyCost(s, car);
     const body = button('body', `<span>Carrozzeria</span><small>${bill > 0 ? credits(bill) : 'A posto'}</small>`, { kind: 'item', disabled: bill === 0 || bill > s.money });
     const patch = canPatch(s, car)
       ? `<div class="card rescue">${button('patch', 'Accetta il rappezzo', { kind: 'primary' })}</div>` : '';
     const words = this.said ?? (canPatch(s, car) ? PATCH_OFFER : greeting(car.wear, hasTurbine(car), car.damage));
     return `<figure class="mechanic"><blockquote>${words}</blockquote><figcaption>${MECHANIC}</figcaption></figure>${patch}<h3>Come sta</h3>${bars}${meter('Carrozzeria', 1 - worst(car.damage), false)}<h3>Lavori</h3><div class="list">${jobs}${body}</div>
-      <p class="dim small">Il tagliando comprende l'olio. Sopra la soglia di spia l'auto va come nuova. Sporco e botte si vedono e basta.</p>`;
+      <p class="dim small">Il tagliando comprende l'olio. Sopra la soglia di spia l'auto va come nuova. Sporco e botte si vedono e basta.${unlocked(s, 'lift') ? ' Col ponte pagato è tutto a metà prezzo.' : ''}</p>`;
   }
 
   private storePanel(s: Save): string {
     const shelf = TROPHIES.map((t) => {
       const holder = s.cars.find((c) => c.tuning[t.slot] === t.id);
       const mine = holder ?? s.spares.some((x) => x.part === t.id);
-      const note = holder ? `Su ${carById(holder.model).name}` : mine ? 'Sullo scaffale' : `Lo tiene ${theName(t.id)}`;
+      const note = holder ? `Su ${carById(holder.model).name}` : mine ? 'Sullo scaffale' : keeper(s, t.id);
       return `<li class="${mine ? 'won' : 'locked'}"><span>${mine ? t.name : '???'}<small>${PART_INFO[t.slot].name}</small></span><small>${note}</small></li>`;
     }).join('');
     const parts = s.spares.map((x, i) => ({ x, i })).filter(({ x }) => x.model !== null).map(({ x, i }) =>
       `<li><span>${partName(x.slot, x.part)}<small>${PART_INFO[x.slot].name}, per ${carById(x.model!).name}</small></span>${button('sell', `Vendi, ${credits(spareValue(x))}`, { value: String(i), kind: 'quiet' })}</li>`).join('');
-    return `<h3>Vinti di notte</h3><ul class="shelf">${shelf}</ul><h3>Comprati, smontati</h3>${parts ? `<ul class="shelf">${parts}</ul>` : '<p class="dim">Niente sugli scaffali: quello che hai è tutto montato.</p>'}`;
+    return `<h3>Pezzi unici</h3><ul class="shelf">${shelf}</ul><h3>Comprati, smontati</h3>${parts ? `<ul class="shelf">${parts}</ul>` : '<p class="dim">Niente sugli scaffali: quello che hai è tutto montato.</p>'}`;
   }
 }

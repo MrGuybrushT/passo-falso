@@ -68,8 +68,8 @@ export const CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
-    id: 'turno', track: 'tremola', title: 'Turno di notte',
-    text: 'La voce gira tra chi lavora mentre gli altri dormono. Hanno tutti fretta, e nessuno ha intenzione di frenare per educazione.',
+    id: 'turno', track: 'novena', title: 'Turno di notte',
+    text: 'La voce gira tra chi lavora mentre gli altri dormono. Si trovano sulla Novena: la sbarra c\'è, il lucchetto è rotto da anni. Hanno tutti fretta, e nessuno ha intenzione di frenare per educazione.',
     rivals: [
       rival('fornaio', 'Il Fornaio', 'grillo', 1, 0.91, 0.12, 41, 1500, { paint: 'orange' }, [
         'Ho il pane in forno: ho quattro minuti, tu ne hai molti meno.',
@@ -89,8 +89,8 @@ export const CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
-    id: 'bollate', track: 'tremola-giu', title: 'Carte bollate',
-    text: 'Qualcuno ha protocollato le tue vittorie. In valle c\'è chi corre con l\'avvocato sul sedile del passeggero, e vuole farlo in discesa: a verbale risulta più scenico.',
+    id: 'bollate', track: 'sanbernardino-giu', title: 'Carte bollate',
+    text: 'Qualcuno ha protocollato le tue vittorie. In valle c\'è chi corre con l\'avvocato sul sedile del passeggero, e vuole farlo giù dal San Bernardino: a verbale la discesa risulta più scenica.',
     rivals: [
       rival('geometra', 'Il Geometra', 'libellula', 0, 0.91, 0.09, 53, 2400, { paint: 'orange' }, [
         'Ho misurato ogni tornante. Il quattordicesimo è fuori norma, e anche il tuo assetto.',
@@ -110,8 +110,8 @@ export const CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
-    id: 'neve', track: 'tremola', title: 'Neve in arrivo',
-    text: 'Tra poco il passo chiude per l\'inverno e chi conta davvero viene a prendersi le ultime notti. Il Cantoniere, dicono, sta guardando.',
+    id: 'neve', track: 'spluga', title: 'Neve in arrivo',
+    text: 'Tra poco lo Spluga chiude per l\'inverno, e chi conta davvero viene a prendersi le ultime notti. Il Cantoniere, dicono, sta guardando.',
     rivals: [
       rival('maestro', 'Il Maestro di sci', 'vedova', 2, 0.925, 0.08, 67, 3800, { paint: 'red' }, [
         'Ginocchia morbide, sguardo lontano. E se cadi, cadi con stile.',
@@ -132,7 +132,7 @@ export const CHAPTERS: readonly Chapter[] = [
   },
   {
     id: 'chiave', track: 'tremola', title: 'La chiave',
-    text: 'La sbarra ha una sola chiave. La tiene il Cantoniere, l\'uomo che batté tuo zio. Prima però bisogna passare da chi gli prepara le auto.',
+    text: 'Di nuovo la Tremola. La sbarra ha una sola chiave. La tiene il Cantoniere, l\'uomo che batté tuo zio. Prima però bisogna passare da chi gli prepara le auto.',
     rivals: [
       rival('casellante', 'La Casellante', 'gufo', 2, 0.93, 0.08, 79, 5500, { paint: 'purple' }, [
         'Trent\'anni a guardare gli altri passare. Stanotte passo io.',
@@ -152,7 +152,7 @@ export const CHAPTERS: readonly Chapter[] = [
     ],
   },
   {
-    id: 'altopasso', track: 'lucomagno', limit: 'A', title: 'L\'altro passo',
+    id: 'altopasso', track: 'lucomagno', limit: 'A', title: 'L\'altra sbarra',
     text: 'La chiave apre anche la sbarra del Lucomagno, e questo il Cantoniere si era scordato di dirlo. Curvoni larghi, quattro tornanti e gente che ti aspettava. Il regolamento lo decidono loro.',
     rivals: [
       rival('pastora', 'La Pastora', 'tarantola', 2, 0.95, 0.07, 101, 5000, { paint: 'green' }, [

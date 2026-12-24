@@ -5,9 +5,16 @@ import type { Part } from '../game/tuning';
 import { clamp, wrapAngle } from '../sim/math';
 import { infoOf } from './carAssets';
 import { buildCarModel, type Appearance, type CarModel } from './carModel';
+import { frameTop } from './framing';
+import { buildRoom } from './room';
 
-/** `side` lascia spazio a un pannello a sinistra; `bench` è l'officina, con l'auto al centro. */
-export type Framing = 'side' | 'bench';
+/** `room` mostra tutto il garage; `side` lascia spazio a un pannello a sinistra; `bench` è il lavoro sull'auto, al centro. */
+export type Framing = 'room' | 'side' | 'bench';
+
+/** Da qui si vedono insieme bacheca, auto e computer. */
+const ROOM = { fov: 36, aspect: 16 / 9, eye: new THREE.Vector3(0.3, 2.35, 8.3), target: new THREE.Vector3(0.1, 1.2, -1.9), angle: -0.72 };
+
+const EXPOSURE = 1.05;
 
 interface Spot {
   at: THREE.Vector3;
@@ -37,7 +44,7 @@ function spotsOf(id: string): Record<Part, Spot> {
   };
 }
 
-/** Il garage: l'auto selezionata su una pedana, a destra del pannello. */
+/** Il garage: una stanza sola, con l'auto in mezzo. */
 export class Showroom {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60);
@@ -52,36 +59,20 @@ export class Showroom {
   private spots: Record<Part, Spot> | null = null;
   private labels: { part: Part; element: HTMLElement }[] = [];
 
-  constructor() {
-    const back = new THREE.Color('#0c1119');
-    this.scene.background = back;
-    this.scene.fog = new THREE.Fog(back, 9, 20);
-    this.scene.add(new THREE.HemisphereLight('#9fb2d6', '#2b2620', 0.9));
-    const key = new THREE.SpotLight('#ffe6bd', 95, 20, 0.75, 0.7, 1.6);
-    key.position.set(3.2, 5.2, 3.6);
-    const rim = new THREE.SpotLight('#8fb0ff', 95, 20, 0.8, 0.8, 1.6);
-    rim.position.set(-4, 4.2, -3.8);
-    this.scene.add(key, key.target, rim, rim.target);
+  private readonly room = buildRoom();
+  private lit = false;
 
-    const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): void => {
-      const mesh = new THREE.Mesh(g, m);
-      mesh.position.set(x, y, z);
-      this.scene.add(mesh);
-    };
-    const concrete = new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.62 });
-    const wall = new THREE.MeshStandardMaterial({ color: '#39424f', roughness: 0.9 });
-    const wood = new THREE.MeshStandardMaterial({ color: '#5a4330', roughness: 0.8 });
-    const rubber = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.9 });
-    const tube = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.6, 1.8), toneMapped: false });
-    add(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), concrete, 0, 0, 0);
-    add(new THREE.CylinderGeometry(2.9, 2.9, 0.06, 48), new THREE.MeshStandardMaterial({ color: '#2c2e33', roughness: 0.4, metalness: 0.3 }), 0, 0.03, 0);
-    add(new THREE.BoxGeometry(24, 5, 0.2), wall, 0, 2.5, -5.2);
-    for (const x of [-4.5, 0, 4.5]) add(new THREE.BoxGeometry(2.4, 0.06, 0.06), tube, x, 3.5, -5.0);
-    add(new THREE.BoxGeometry(4.2, 0.1, 0.8), wood, 2.4, 0.95, -4.7);
-    for (const x of [0.5, 4.3]) add(new THREE.BoxGeometry(0.12, 0.95, 0.7), wood, x, 0.47, -4.7);
-    // Pila di gomme e cassetta degli attrezzi: basta a dire che qui si lavora.
-    for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.27, 0.11, 8, 18).rotateX(Math.PI / 2), rubber, -2.6, 0.12 + i * 0.22, -4.3);
-    add(new THREE.BoxGeometry(0.7, 0.32, 0.36), new THREE.MeshStandardMaterial({ color: '#a3261d', roughness: 0.5 }), 2.9, 1.16, -4.7);
+  constructor() {
+    const back = new THREE.Color('#12100e');
+    this.scene.background = back;
+    this.scene.add(this.room.group);
+    this.furnish(false, 0);
+  }
+
+  /** Come si presenta il garage: neon pagati e indizi appesi. */
+  furnish(lit: boolean, clues: number): void {
+    this.lit = lit;
+    this.room.pinned(clues);
   }
 
   show(car: Appearance): void {
@@ -98,10 +89,10 @@ export class Showroom {
     if (framing === this.framing) return;
     this.framing = framing;
     this.spinning = framing === 'side';
-    this.wanted = framing === 'bench' ? { angle: -0.7, zoom: 1 } : null;
+    this.wanted = framing === 'side' ? null : { angle: framing === 'room' ? ROOM.angle : -0.7, zoom: 1 };
     this.zoom = 1;
     this.tilt = 0;
-    if (framing === 'side') this.labels = [];
+    if (framing !== 'bench') this.labels = [];
   }
 
   /** Gira l'auto verso il pezzo scelto; null la rimette di tre quarti. */
@@ -112,6 +103,7 @@ export class Showroom {
 
   /** Trascinamento o levetta destra: da qui comanda il giocatore. */
   orbit(dx: number, dy: number): void {
+    if (this.framing === 'room') return;
     this.wanted = null;
     this.spinning = false;
     this.angle += dx;
@@ -135,25 +127,80 @@ export class Showroom {
     }
   }
 
+  private readonly photos = new Map<string, string>();
+
+  /** Un'auto fotografata in garage, di tre quarti, per gli annunci. Si scatta una volta sola. */
+  photo(renderer: THREE.WebGLRenderer, car: Appearance): string {
+    const key = JSON.stringify([car.spec.id, car.look]);
+    const known = this.photos.get(key);
+    if (known) return known;
+    const [w, h] = [360, 180];
+    const model = buildCarModel(car, 'showroom');
+    model.update(placeholderCar(), 0, 0, 0, -0.85, 0, 0, false);
+    const owned = this.model?.root;
+    if (owned) owned.visible = false;
+    this.scene.add(model.root);
+    this.room.light(true);
+    const camera = new THREE.PerspectiveCamera(17, w / h, 0.1, 60);
+    camera.position.set(0, 1.5, 10.2);
+    camera.lookAt(0, 0.62, 0);
+    const target = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace });
+    renderer.setRenderTarget(target);
+    renderer.toneMappingExposure = EXPOSURE;
+    renderer.render(this.scene, camera);
+    const pixels = new Uint8ClampedArray(w * h * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+    renderer.setRenderTarget(null);
+    target.dispose();
+    model.dispose();
+    if (owned) owned.visible = true;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext('2d')!;
+    // WebGL legge dal basso: la foto va ribaltata.
+    const image = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) image.data.set(pixels.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    g.putImageData(image, 0, 0);
+    const url = canvas.toDataURL('image/webp', 0.85);
+    this.photos.set(key, url);
+    return url;
+  }
+
   render(renderer: THREE.WebGLRenderer, dt: number): void {
     this.advance(dt);
     this.model?.update(placeholderCar(), 0, 0.06, 0, this.angle, 0, dt, false);
     const w = window.innerWidth;
     const h = window.innerHeight;
+    // Sul banco c'è sempre la lampada: si lavora bene anche prima di pagare la luce.
+    this.room.light(this.lit || this.framing === 'bench');
+    if (this.framing === 'room') {
+      this.room.ceiling.visible = true;
+      this.camera.fov = ROOM.fov;
+      this.camera.position.copy(ROOM.eye);
+      this.camera.lookAt(ROOM.target);
+      frameTop(this.camera, w, h);
+      renderer.toneMappingExposure = EXPOSURE;
+      renderer.render(this.scene, this.camera);
+      return;
+    }
     const bench = this.framing === 'bench' && w > 900;
+    this.camera.fov = 34;
     this.camera.aspect = w / h;
-    // Fra le due colonne dell'officina l'auto deve starci intera anche su schermi stretti.
+    // Fra le due colonne del banco l'auto deve starci intera anche su schermi stretti.
     const fits = 5.4 / (0.611 * Math.max(0.35, (w - 680) / h));
     const distance = (bench ? Math.max(6.6, fits) : w > h ? 9.2 : 13) / this.zoom;
     const height = Math.asin(1.35 / 9.2) + this.tilt;
     this.camera.position.set(0, 0.75 + Math.sin(height) * distance, Math.cos(height) * distance);
     this.camera.lookAt(0, 0.75, 0);
+    this.room.ceiling.visible = this.camera.position.y < 4.2;
     // Sposta il punto di fuga per lasciare spazio ai pannelli.
     if (bench) this.camera.setViewOffset(w, h, 65, h * 0.02, w, h);
     else if (w > 900) this.camera.setViewOffset(w, h, -w * 0.21, 0, w, h);
     else this.camera.setViewOffset(w, h, 0, h * 0.24, w, h);
     this.camera.updateProjectionMatrix();
     this.placeLabels(w, h);
+    renderer.toneMappingExposure = EXPOSURE;
     renderer.render(this.scene, this.camera);
   }
 

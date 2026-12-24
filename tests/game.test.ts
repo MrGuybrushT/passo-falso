@@ -3,17 +3,21 @@ import { CARS, CATEGORIES, carById } from '../src/game/catalog';
 import { hasKit } from '../src/render/kits';
 import { CLASSES, classOf, climbTime, toNextClass } from '../src/game/rating';
 import {
-  OtherVersion, activeCar, bodyCost, closeOpen, keepBest, passTime, spendRace, buyCar, buyLook, buyPart, canPatch, doJob, fixBody, jobCost, locate, mount, newSave, nightStake, parseSave, patchCar, raceSpecOf,
-  resaleValue, sellCar, sellSpare, setDamage, setKnob, setWear, settleClimb, settleDuel, settleHeat, settleRace, specOf, useSheet, type Save,
+  OtherVersion, activeCar, bodyCost, closeOpen, keepBest, passTime, spendRace, buyCar, buyLook, canPatch, canRace, doJob, fixBody, jobCost, locate, looseParts, mount, newSave, orderPart, parseSave, passStake, payRate, patchCar, raceSpecOf,
+  resaleValue, sellCar, sellSpare, setDamage, setKnob, setWear, settleClimb, settleDuel, settleHeat, settlePass, settleRace, specOf, stakeFor, useSheet, type Save,
 } from '../src/game/save';
 import { CUPS, HEATS, cupById, refusal } from '../src/game/cups';
-import { RACES, TITLES, titleFor } from '../src/game/calendar';
-import { COURSES, DRIFT_TRACK } from '../src/game/courses';
+import { TITLES, titleFor } from '../src/game/calendar';
+import { CLUES, cluesOf } from '../src/game/clues';
+import { RATES, mailbox } from '../src/game/home';
+import { castOf, chapterTonight, cupToday, isGone, openCourses, pending, waiting } from '../src/game/lot';
+import { JURORS, LINES, PASSERS, TIMEKEEPERS } from '../src/game/people';
+import { COURSES, COURSE_IDS, DRIFT_TRACK } from '../src/game/courses';
 import { DRIFT_TARGETS, NO_DRIFT, driftMedal, driftStep, driftTotal } from '../src/game/drift';
 import { DAY, admitted, dayClass, climbReward, duelReward, medalFor, todaysOpponent } from '../src/game/day';
 import { CHAPTERS, RIVALS, nextRival, rivalById, rivalUnlocked, storyComplete } from '../src/game/story';
-import { TROPHIES } from '../src/game/trophies';
-import { FACTORY, PARTS, STOCK, tuned, turbineSize, turboBoost, uniform } from '../src/game/tuning';
+import { CRATE, TROPHIES } from '../src/game/trophies';
+import { FACTORY, PARTS, STOCK, tuned, turbineSize, turboBoost, uniform, type Part } from '../src/game/tuning';
 import { COLD, SHAKING, news, strain, type Condition } from '../src/game/faults';
 import { DENTED, HANGING, INTACT, SMASHED, ZONES, damageStep, overall, worst } from '../src/game/damage';
 import { greeting } from '../src/game/mechanic';
@@ -28,7 +32,9 @@ import { BENCH_ROAD } from './strada-campione';
 import { boostTarget } from '../src/ui/dash';
 import { litLamps } from '../src/ui/lamps';
 
-const rich = (): Save => ({ ...newSave(), money: 500000, beaten: RIVALS.map((r) => r.id) });
+const rich = (): Save => ({ ...newSave(), money: 500000, rates: 1, beaten: RIVALS.map((r) => r.id) });
+/** Ordina al computer e monta, come fa il giocatore in due passi. */
+const buyPart = (s: Save, id: number, slot: Part, stage: number): Save => mount(orderPart(s, s.cars.find((c) => c.id === id)!.model, slot, stage), id, slot, stage);
 const withTrophy = (s: Save, id: string): Save => ({ ...s, spares: [...s.spares, { slot: TROPHIES.find((t) => t.id === id)!.slot, part: id, model: null }] });
 /** Tutto ciò che il giocatore possiede, ordinato: montare e smontare non deve creare né perdere pezzi. */
 const inventory = (s: Save): string[] =>
@@ -105,7 +111,7 @@ describe('pezzi', () => {
   });
 
   it('ogni rivale ha il suo trofeo', () => {
-    expect(TROPHIES.map((t) => t.id).sort()).toEqual(RIVALS.map((r) => r.id).sort());
+    expect(TROPHIES.map((t) => t.id).sort()).toEqual([...RIVALS.map((r) => r.id), CRATE].sort());
   });
 });
 
@@ -176,7 +182,7 @@ describe('manutenzione', () => {
     expect(activeCar(s).wear).toEqual(FRESH);
     expect(s.money).toBeLessThan(tired.money);
     expect(() => patchCar(tired, 1)).toThrow();
-    const broke = { ...tired, money: jobCost(activeCar(tired), 'rebuild') - 1 };
+    const broke = { ...tired, money: jobCost(tired, activeCar(tired), 'rebuild') - 1 };
     expect(canPatch(broke, activeCar(broke))).toBe(true);
     const running = patchCar(broke, 1);
     expect(isBroken(activeCar(running).wear)).toBe(false);
@@ -187,7 +193,7 @@ describe('manutenzione', () => {
 
 describe('economia', () => {
   it('non si compra senza soldi', () => {
-    expect(() => buyCar(newSave(), 'cervo')).toThrow('Crediti');
+    expect(() => buyCar({ ...newSave(), rates: 1 }, 'cervo')).toThrow('Crediti');
     expect(() => buyPart({ ...newSave(), money: 0 }, 1, 'engine', 1)).toThrow('Crediti');
   });
 
@@ -250,11 +256,10 @@ describe('storia', () => {
     expect(first.save.cars).toHaveLength(2);
     expect(first.save.cars[1]!.tuning).toEqual(uniform(1));
     expect(first.save.cars[1]!.kit).toBe('postina');
+    // Un boss battuto non torna, e se tornasse non pagherebbe due volte.
     const again = settleRace(first.save, boss, true);
-    expect(again.wonCar).toBeNull();
-    expect(again.save.spares).toHaveLength(1);
-    expect(again.save.cars).toHaveLength(2);
-    expect(again.reward).toBeLessThan(first.reward);
+    expect([again.wonCar, again.trophy, again.reward]).toEqual([null, null, 0]);
+    expect(again.save).toEqual({ ...first.save, races: 2, wins: 2 });
   });
 
   it('ogni boss ha un kit suo e cede un\'auto già preparata, senza toccare quelle del giocatore', () => {
@@ -268,18 +273,6 @@ describe('storia', () => {
       for (const p of PARTS) expect(save.cars[2]!.tuning[p] as number).toBeGreaterThanOrEqual(1);
     }
     for (const r of RIVALS.filter((x) => !x.boss)) expect(hasKit(r.id)).toBe(false);
-  });
-
-  it('di notte chi perde paga in crediti, mai più di quanto ha, e non perde altro', () => {
-    const r = rivalById('turista');
-    const before = newSave();
-    const lost = settleRace(before, r, false);
-    expect(lost.reward).toBe(-nightStake(before, r));
-    expect(lost.reward).toBeLessThan(0);
-    expect(lost.save).toEqual({ ...before, money: before.money + lost.reward, races: 1 });
-    const broke = settleRace({ ...before, money: 40 }, r, false);
-    expect([broke.reward, broke.save.money]).toEqual([-40, 0]);
-    expect(settleRace(broke.save, r, false).save.money).toBe(0);
   });
 
   it('si completa sfidando sempre il prossimo', () => {
@@ -363,43 +356,49 @@ describe('regole di notte', () => {
 
 describe('calendario', () => {
   const night = (id: string) => ({ kind: 'night', rival: rivalById(id) }) as const;
-  const drift = { kind: 'drift', day: DAY[0]! } as const;
+  const drift = { kind: 'drift', day: DAY[0]!, slot: 'drift' } as const;
 
-  it('alterna giorno e notte, tre gare per volta', () => {
+  it('alterna giorno e notte, e ognuno corre una volta sola', () => {
     let s = newSave();
-    expect(s.calendar).toEqual({ day: 1, night: false, left: 3 });
-    expect(() => spendRace(s, night('turista'))).toThrow();
-    for (let i = 0; i < 3; i++) s = spendRace(s, drift);
+    expect(s.calendar).toEqual({ day: 1, night: false });
+    expect(canRace(s, night('turista'))).toBe(false);
+    s = spendRace(s, drift);
     expect(() => spendRace(s, drift)).toThrow();
     s = passTime(s);
-    expect(s.calendar).toEqual({ day: 1, night: true, left: 3 });
+    expect([s.calendar, s.done]).toEqual([{ day: 1, night: true }, []]);
     expect(() => spendRace(s, drift)).toThrow();
-    expect(passTime(spendRace(s, night('turista'))).calendar).toEqual({ day: 2, night: false, left: 3 });
+    s = spendRace(s, night('turista'));
+    expect(canRace(s, night('turista'))).toBe(false);
+    s = passTime(s);
+    expect([s.calendar, canRace(s, drift)]).toEqual([{ day: 2, night: false }, true]);
   });
 
   it('una gara lasciata a metà è persa anche ricaricando la pagina', () => {
     const s = passTime(newSave());
     const back = closeOpen(parseSave(JSON.parse(JSON.stringify(spendRace(s, night('turista'))))));
-    expect([back.calendar.left, back.open, back.races]).toEqual([2, null, 1]);
-    expect(back.money).toBe(s.money - nightStake(s, rivalById('turista')));
+    expect([back.done, back.open, back.races]).toEqual([['turista'], null, 1]);
+    expect(back.money).toBe(s.money - 240);
     expect(closeOpen(back)).toBe(back);
-    const heat = closeOpen(spendRace(newSave(), { kind: 'cup', cup: CUPS[0]!, heat: 0 }));
-    expect(heat.cup).toEqual({ id: CUPS[0]!.id, heat: 1, won: 0 });
+    const day = DAY[0]!;
+    const passing = closeOpen(spendRace(s, { kind: 'pass', day, course: 'tremola', opponent: day.field[0]!, slot: 'pass0' }));
+    expect([passing.money, passing.done]).toEqual([s.money - passStake(s, day), ['pass0']]);
+    const heat = closeOpen(spendRace(newSave(), { kind: 'cup', cup: CUPS[0]!, heat: 0, slot: 'cup' }));
+    expect([heat.cup, heat.done]).toEqual([{ id: CUPS[0]!.id, heat: 1, won: 0 }, []]);
     // La coppa continua il giorno dopo.
     expect(passTime(passTime(heat)).cup).toEqual(heat.cup);
   });
 
-  it('l\'officina non consuma tempo, il rappezzo sì', () => {
+  it('il garage non consuma tempo, il rappezzo sì', () => {
     const s = passTime(newSave());
     const dead = { ...s, cars: [{ ...s.cars[0]!, wear: { ...FRESH, engine: 0 } }] };
     expect(doJob({ ...dead, money: 100000 }, 1, 'rebuild').calendar).toEqual(s.calendar);
-    expect(patchCar({ ...dead, money: 0 }, 1).calendar).toEqual({ day: 2, night: false, left: 3 });
+    expect(patchCar({ ...dead, money: 0 }, 1).calendar).toEqual({ day: 2, night: false });
   });
 
   it('il record è il minor numero di giorni e resta nelle partite nuove', () => {
     const all = RIVALS.map((r) => r.id);
     const last = rivalById(all.at(-1)!);
-    const at = (day: number, best: number | null) => ({ ...newSave(), beaten: all.slice(0, -1), best, calendar: { day, night: true, left: 1 } });
+    const at = (day: number, best: number | null): Save => ({ ...newSave(), beaten: all.slice(0, -1), best, calendar: { day, night: true } });
     const first = settleRace(at(9, null), last, true);
     expect([first.finish, first.save.finished, first.save.best]).toEqual([{ days: 9, previous: null }, 9, 9]);
     expect(settleRace(at(12, 9), last, true).save.best).toBe(9);
@@ -409,9 +408,182 @@ describe('calendario', () => {
   });
 
   it('il titolo migliore è raggiungibile, e i peggiori non scadono', () => {
-    expect(TITLES[0]!.within).toBeGreaterThanOrEqual(Math.ceil(RIVALS.length / RACES));
+    expect(TITLES[0]!.within).toBeGreaterThanOrEqual(CHAPTERS.length);
     expect(TITLES.map((t) => t.within)).toEqual([...TITLES].map((t) => t.within).sort((a, b) => a - b));
     expect(titleFor(500).name).toBe('Villeggiante');
+  });
+
+  it('al risveglio si sa cosa è cambiato dal mattino prima', () => {
+    const s = passTime(newSave());
+    const won = passTime(settleRace(spendRace(s, night('turista')), rivalById('turista'), true).save);
+    expect(won.dawn).toEqual({ money: 2300, trophies: ['turista'], clues: 0, cars: 1 });
+    expect(passTime(won).dawn).toEqual(won.dawn);
+  });
+});
+
+describe('pezzi in palio', () => {
+  const beat = (s: Save, ...ids: string[]): Save => ids.reduce((x, id) => settleRace(x, rivalById(id), true).save, s);
+
+  it('chi non ha pezzi unici perde crediti, mai più di quanti ne ha', () => {
+    const r = rivalById('turista');
+    const before = newSave();
+    expect(stakeFor(before, r)).toEqual({ credits: 240 });
+    const lost = settleRace(before, r, false);
+    expect(lost.save).toEqual({ ...before, money: before.money - 240, races: 1 });
+    const broke = settleRace({ ...before, money: 40 }, r, false);
+    expect([broke.reward, broke.save.money]).toEqual([-40, 0]);
+    expect(settleRace(broke.save, r, false).save.money).toBe(0);
+  });
+
+  it('va sempre l\'ultimo vinto, e battendo chi lo tiene torna insieme al suo', () => {
+    const s = beat(newSave(), 'turista', 'locale');
+    const postina = rivalById('postina');
+    expect(stakeFor(s, postina)).toEqual({ part: 'locale' });
+    const lost = settleRace(s, postina, false);
+    expect([lost.lost, lost.reward, lost.save.trophies, lost.save.lost]).toEqual(['locale', 0, ['turista'], { postina: ['locale'] }]);
+    expect(inventory(lost.save)).toEqual(['tyres:turista']);
+    const twice = settleRace(lost.save, postina, false).save;
+    expect([twice.trophies, twice.lost]).toEqual([[], { postina: ['locale', 'turista'] }]);
+    expect(stakeFor(twice, postina)).toEqual({ credits: 600 });
+    const back = settleRace(twice, postina, true);
+    expect([back.returned, back.save.trophies, back.save.lost]).toEqual([['locale', 'turista'], ['locale', 'turista', 'postina'], {}]);
+    expect(inventory(back.save).filter((x) => /:[a-z]/.test(x))).toEqual(['suspension:locale', 'tyres:turista', 'weight:postina']);
+    for (const x of [lost.save, twice, back.save]) expect(parseSave(JSON.parse(JSON.stringify(x)))).toEqual(x);
+  });
+
+  it('un pezzo perso si smonta dall\'auto, e al suo posto torna il migliore comprato', () => {
+    let s = { ...beat(newSave(), 'turista'), money: 50000 };
+    s = mount(buyPart(s, 1, 'tyres', 1), 1, 'tyres', 'turista');
+    const { save } = settleRace(s, rivalById('locale'), false);
+    expect([activeCar(save).tuning.tyres, save.spares]).toEqual([1, []]);
+    const bare = settleRace(mount(beat(newSave(), 'turista'), 1, 'tyres', 'turista'), rivalById('locale'), false).save;
+    expect(activeCar(bare).tuning).toEqual(STOCK);
+  });
+
+  it('i pezzi non si duplicano né spariscono, comunque vada', () => {
+    let s = newSave();
+    for (let i = 0; nextRival(s.beaten); i++) {
+      s = settleRace(s, nextRival(s.beaten)!, i % 3 === 2).save;
+      const held = [...s.trophies, ...Object.values(s.lost).flat()];
+      expect([...held].sort()).toEqual([...s.beaten].sort());
+    }
+    expect(s.lost).toEqual({});
+  });
+
+  it('un salvataggio ritoccato a mano non regala pezzi', () => {
+    const s = beat(newSave(), 'turista', 'locale');
+    expect(parseSave({ ...s, trophies: ['zio', 'locale', 'locale'] }).trophies).toEqual(['turista', 'locale']);
+    expect(parseSave({ ...s, lost: { postina: ['turista', 'zio'], turista: ['locale'] } }).lost).toEqual({});
+  });
+});
+
+describe('garage', () => {
+  it('le rate si pagano in ordine e sbloccano auto, sconto, colori e cassa', () => {
+    const s = { ...newSave(), money: 100000 };
+    expect(() => buyCar(s, 'zanzara')).toThrow('vendita');
+    expect(() => payRate(newSave())).toThrow('Crediti');
+    const [one, two, three, four, five] = RATES.reduce<Save[]>((all) => [...all, payRate(all.at(-1)!)], [s]).slice(1) as [Save, Save, Save, Save, Save];
+    expect(buyCar(one, 'zanzara').cars).toHaveLength(2);
+    const worn = (x: Save): Save => setWear(x, 1, { ...FRESH, tyres: 0.1 });
+    expect(jobCost(two, activeCar(worn(two)), 'tyres')).toBeLessThanOrEqual(jobCost(one, activeCar(worn(one)), 'tyres') / 2 + 10);
+    expect(() => buyLook(two, 1, 'paint', 'dawn')).toThrow('cabina');
+    expect(activeCar(buyLook(three, 1, 'paint', 'dawn')).look.paint).toBe('dawn');
+    expect([three.spares, four.spares.map((x) => x.part)]).toEqual([[], [CRATE]]);
+    expect(five.money).toBe(100000 - RATES.reduce((sum, r) => sum + r.price, 0));
+    expect(() => payRate(five)).toThrow();
+    // Il pezzo dello zio non finisce mai in palio, nemmeno se è l'unico.
+    expect(stakeFor(five, rivalById('turista'))).toEqual({ credits: 240 });
+    expect(parseSave(JSON.parse(JSON.stringify(five)))).toEqual(five);
+  });
+
+  it('un pezzo ordinato arriva subito e aspetta di essere montato', () => {
+    const s = orderPart(rich(), 'falena', 'engine', 1);
+    expect([looseParts(s, activeCar(s)), activeCar(s).tuning.engine]).toEqual([['engine'], 0]);
+    expect(looseParts(mount(s, 1, 'engine', 1), activeCar(s))).toEqual([]);
+  });
+
+  it('ogni boss lascia un indizio, e la posta cresce con la storia', () => {
+    expect(CLUES.map((c) => c.boss)).toEqual(CHAPTERS.map((c) => c.rivals.at(-1)!.id));
+    expect(cluesOf(['turista', 'locale', 'postina']).map((c) => c.boss)).toEqual(['postina']);
+    expect(mailbox(rich()).length).toBeGreaterThan(mailbox(newSave()).length);
+  });
+});
+
+describe('parcheggio', () => {
+  const night = (s: Save): Save => ({ ...s, calendar: { ...s.calendar, night: true }, done: [] });
+
+  it('ha sempre cinque posti diversi, di giorno e di notte, e tutti sanno cosa dire', () => {
+    const cars = [newSave(), { ...newSave(), beaten: RIVALS.slice(0, 15).map((r) => r.id) }, { ...newSave(), beaten: RIVALS.map((r) => r.id) }];
+    for (const base of cars) for (const { id } of CLASSES) for (let day = 1; day <= 12; day++) for (const dark of [false, true]) {
+      const cast = castOf({ ...base, calendar: { day, night: dark } }, id);
+      expect(cast.map((c) => c.place).sort()).toEqual([0, 1, 2, 3, 4]);
+      expect(new Set(cast.map((c) => c.slot)).size).toBe(5);
+      expect(new Set(cast.map((c) => c.name)).size, `${id} giorno ${day}`).toBe(5);
+      for (const c of cast) expect(c.says?.length, c.name).toBeGreaterThan(3);
+      // Le manche dopo portano altra gente: nemmeno loro stanno già in un altro posto.
+      for (const c of cast) if (c.event.kind === 'cup') for (const o of c.event.cup.field) expect(cast.filter((x) => x !== c).map((x) => x.name)).not.toContain(o.name);
+    }
+    expect(DAY.flatMap((d) => d.field.map((o) => o.name)).filter((n) => !LINES[n])).toEqual([]);
+    expect(new Set([...TIMEKEEPERS, ...JURORS, ...PASSERS].map((x) => x.name)).size).toBe(TIMEKEEPERS.length + JURORS.length + PASSERS.length);
+  });
+
+  it('di giorno si vincono solo crediti contro la propria classe o quella sopra', () => {
+    for (const { id } of CLASSES) for (const c of castOf(newSave(), id)) {
+      expect(['duel', 'climb', 'drift', 'cup']).toContain(c.event.kind);
+      if ('day' in c.event) expect(admitted(id, c.event.day.id)).toBe(true);
+    }
+  });
+
+  it('di notte il boss aspetta i suoi due rivali, e chi è battuto non torna', () => {
+    let s = night(newSave());
+    expect(castOf(s, 'E').map((c) => c.slot)).toEqual(['pass0', 'turista', 'locale', 'pass1', 'postina']);
+    expect(pending(s, 'E')).toBe(4);
+    for (const id of ['turista', 'locale']) s = settleRace(spendRace(s, { kind: 'night', rival: rivalById(id) }), rivalById(id), true).save;
+    expect(waiting(s, 'E').map((c) => [c.slot, c.locked])).toEqual([['pass0', false], ['pass1', false], ['postina', false]]);
+    s = settleRace(spendRace(s, { kind: 'night', rival: rivalById('postina') }), rivalById('postina'), true).save;
+    // Il capitolo nuovo comincia la notte dopo.
+    expect([chapterTonight(s)!.id, waiting(s, 'E').map((c) => c.slot)]).toEqual(['sbarra', ['pass0', 'pass1']]);
+    const next = night(passTime(s));
+    expect(chapterTonight(next)!.id).toBe('turno');
+    expect(waiting(next, 'E')).toHaveLength(5);
+  });
+
+  it('chi perde ritrova lo stesso rivale la notte dopo', () => {
+    const s = settleRace(spendRace(night(newSave()), { kind: 'night', rival: rivalById('turista') }), rivalById('turista'), false).save;
+    const slot = (x: Save) => castOf(x, 'E').find((c) => c.slot === 'turista')!;
+    expect(isGone(s, slot(s))).toBe(true);
+    const next = night(passTime(s));
+    expect(isGone(next, slot(next))).toBe(false);
+  });
+
+  it('di passaggio si vincono e si perdono soltanto crediti', () => {
+    const d = DAY[0]!;
+    const s = settleRace(newSave(), rivalById('turista'), true).save;
+    const [won, lost] = [settlePass(s, d, true), settlePass(s, d, false)];
+    expect([won.reward, lost.reward]).toEqual([400, -120]);
+    for (const x of [won.save, lost.save]) expect([x.trophies, x.spares]).toEqual([s.trophies, s.spares]);
+  });
+
+  it('la coppa di oggi ammette l\'auto, e quella in corso resta finché non finisce', () => {
+    expect(cupToday(newSave(), 'E')).toBeNull();
+    const s = { ...buyCar(rich(), 'grillo') };
+    const cup = cupToday(s, 'E')!;
+    expect(refusal(cup, { spec: carById('grillo'), tuning: STOCK }, 'E')).toBeNull();
+    const running = settleHeat(s, cup, true).save;
+    expect([running.done, cupToday({ ...running, activeId: 1 }, 'S')!.id]).toEqual([[], cup.id]);
+    expect(settleHeat(running, cup, true).save.done).toEqual(['cup']);
+  });
+
+  it('ogni passo si apre col suo primo capitolo, in salita e in discesa', () => {
+    const until = (boss: string) => openCourses(RIVALS.slice(0, RIVALS.findIndex((r) => r.id === boss) + 1).map((r) => r.id)).filter((id) => !id.endsWith('-giu'));
+    expect(openCourses([])).toEqual(['tremola', 'tremola-giu']);
+    expect(until('postina')).toEqual(['tremola', 'novena']);
+    expect(until('frontaliere')).toEqual(['tremola', 'novena', 'sanbernardino']);
+    expect(until('notaia')).toEqual(['tremola', 'novena', 'sanbernardino', 'spluga']);
+    // Il Lucomagno ha una sbarra, e la chiave la tiene il Cantoniere.
+    expect(until('spalaneve')).not.toContain('lucomagno');
+    expect(until('cantoniere')).toContain('lucomagno');
+    expect(openCourses(RIVALS.map((r) => r.id))).toHaveLength(COURSE_IDS.length);
   });
 });
 
@@ -556,14 +728,14 @@ describe('giorno', () => {
 
 describe('salvataggio', () => {
   it('sopravvive a esportazione e importazione', () => {
-    let s = settleRace({ ...buyLook(buyCar(rich(), 'zanzara'), 2, 'wing', 'gt'), beaten: [] }, rivalById('turista'), true).save;
+    let s = settleRace({ ...buyLook(buyCar(rich(), 'zanzara'), 2, 'wing', 'gt'), beaten: [], done: ['duel'], begun: true, read: 3 }, rivalById('turista'), true).save;
     s = setKnob(buyPart(mount(s, 2, 'tyres', 'turista'), 2, 'engine', 1), 2, 'gearing', -2);
     s = useSheet(setWear(s, 2, { ...FRESH, oil: 0.4 }), 2, 2).save;
     expect(parseSave(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
 
   it('un salvataggio di un\'altra versione si riconosce', () => {
-    for (const version of [1, 2, 3, 4, 5, 99]) expect(() => parseSave({ ...newSave(), version })).toThrow(OtherVersion);
+    for (const version of [1, 2, 3, 4, 5, 6, 99]) expect(() => parseSave({ ...newSave(), version })).toThrow(OtherVersion);
   });
 
   it('il kit di un boss non va su un modello diverso', () => {
@@ -769,12 +941,12 @@ describe('danni alla carrozzeria', () => {
     expect(parseSave(JSON.parse(JSON.stringify(bent)))).toEqual(bent);
     expect(raceSpecOf(activeCar(bent))).toEqual(raceSpecOf(activeCar(s)));
     expect(activeCar(bent).wear).toEqual(FRESH);
-    const cost = bodyCost(activeCar(bent));
+    const cost = bodyCost(bent, activeCar(bent));
     expect(cost).toBeGreaterThan(0);
     // Anche da buttare costa meno di un treno di gomme e un tagliando insieme.
     const wreck = setDamage(s, 1, Object.fromEntries(ZONES.map((z) => [z, 1])) as unknown as typeof INTACT);
     expect(overall(activeCar(wreck).damage)).toBe(1);
-    expect(bodyCost(activeCar(wreck))).toBeLessThan(jobCost(activeCar(s), 'service') + jobCost(activeCar(s), 'tyres'));
+    expect(bodyCost(wreck, activeCar(wreck))).toBeLessThan(jobCost(s, activeCar(s), 'service') + jobCost(s, activeCar(s), 'tyres'));
     const fixed = fixBody(bent, 1);
     expect([activeCar(fixed).damage, s.money - fixed.money]).toEqual([INTACT, cost]);
     expect(() => fixBody({ ...bent, money: 0 }, 1)).toThrow();

@@ -2,7 +2,7 @@ import type { Effect, Part } from './tuning';
 
 /** Pezzo unico, vinto battendo un rivale. Non si compra, non si vende e va su qualsiasi auto, una alla volta. */
 export interface Trophy {
-  /** Lo stesso id del rivale che lo cede. */
+  /** Lo stesso id del rivale che lo cede, o `CRATE`. */
   id: string;
   slot: Part;
   name: string;
@@ -39,7 +39,11 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'apicoltore', slot: 'turbo', name: 'Turbina delle api', note: 'Ronza a lungo prima di pungere. Poi punge.', stage: 3, tint: '#e8b23a', effect: { torque: 1.38, lag: 0.86 } },
   { id: 'becchina', slot: 'tyres', name: 'Gomme eterne', note: 'Riposano in pace, ma tengono.', stage: 3, tint: '#5a5f68', effect: { grip: 1.08, response: 0.97, mass: 1.02 } },
   { id: 'zio', slot: 'engine', name: 'Il motore che mancava', note: 'Quello vero della Falena. Lo aveva in cantina, avvolto in una coperta.', stage: 3, tint: '#f2f4f5', effect: { torque: 1.21, lag: 1.05 } },
+  { id: 'cassa', slot: 'exhaust', name: 'Scarico del giovedì', note: 'Lo zio lo montava una sera a settimana. I vicini sapevano quale.', stage: 3, tint: '#9fd4e6', effect: { torque: 1.08, mass: 0.985 } },
 ];
+
+/** Il pezzo nella cassa dello zio: arriva pagando il garage, non battendo qualcuno, e non finisce mai in palio. */
+export const CRATE = 'cassa';
 
 export const isTrophy = (id: unknown): id is string => TROPHIES.some((t) => t.id === id);
 

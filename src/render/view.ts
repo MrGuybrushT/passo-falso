@@ -131,7 +131,7 @@ export class View {
     if (this.models.bot) this.updateCar(this.models.bot, prev.bot, next.bot, alpha, dt, next.stops[1]);
     this.updateSmoke(next, this.models, dt);
     this.updateCamera(next.player, player, this.models.player.root.userData['yaw'] as number, dt);
-    // Il renderer è condiviso con l'officina: l'esposizione va rimessa a ogni fotogramma.
+    // Il renderer è condiviso con garage e parcheggio: l'esposizione va rimessa a ogni fotogramma.
     this.renderer.toneMappingExposure = MOOD[this.hour].exposure;
     this.renderer.render(this.scene, this.camera);
   }

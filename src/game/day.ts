@@ -96,8 +96,8 @@ export const DAY: readonly DayClass[] = [
 
 export const dayClass = (id: string): DayClass => DAY.find((d) => d.id === id)!;
 
-/** Chi si presenta oggi: cambia a ogni gara corsa, senza sorteggi. */
-export const todaysOpponent = (day: DayClass, races: number): Opponent => day.field[races % day.field.length]!;
+/** Avversario di turno in una classe, senza sorteggi. */
+export const todaysOpponent = (day: DayClass, turn: number): Opponent => day.field[turn % day.field.length]!;
 
 const speed = (id: ClassId): number => CLASSES.findIndex((c) => c.id === id);
 /** Si può correre nella propria classe o in una più veloce, mai in una più lenta. */
@@ -112,6 +112,12 @@ export function medalFor(day: DayClass, course: CourseId, time: number): Medal |
 const MEDAL_SHARE: Record<Medal, number> = { oro: 0.9, argento: 0.6, bronzo: 0.35 };
 const CONSOLATION = 0.15;
 
+/** Chi di notte è solo di passaggio vale un po' meno di un duello di giorno, ma qui chi perde paga. */
+const PASSING = 0.8;
+
 const round = (n: number): number => Math.round(n / 10) * 10;
 export const duelReward = (day: DayClass, won: boolean): number => round(day.prize * (won ? 1 : CONSOLATION));
 export const climbReward = (day: DayClass, medal: Medal | null): number => round(day.prize * (medal ? MEDAL_SHARE[medal] : CONSOLATION));
+export const passPrize = (day: DayClass): number => round(day.prize * PASSING);
+/** La classe subito più veloce, o la stessa in cima. */
+export const classAbove = (day: DayClass): DayClass => DAY[Math.min(DAY.indexOf(day) + 1, DAY.length - 1)]!;

@@ -1,7 +1,7 @@
 import { DENTED, HANGING, SMASHED, worst, type Damage } from './damage';
 import { WARN, faultsOf, type Fault, type Job, type Wear } from './wear';
 
-/** Il preparatore dell'officina. Capisce i motori, e le persone abbastanza da non fidarsi. */
+/** Il preparatore. Capisce i motori, e le persone abbastanza da non fidarsi. */
 export const MECHANIC = 'Il Turbina';
 
 const DEAD: Record<Fault, string> = {

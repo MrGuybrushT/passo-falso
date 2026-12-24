@@ -5,11 +5,14 @@ import { COURSES } from './game/courses';
 import { INTACT, damageStep, type Damage } from './game/damage';
 import { DRIFT_TARGETS, NO_DRIFT, driftStep, driftTotal, type DriftScore } from './game/drift';
 import { MEDALS } from './game/medals';
-import { dayOpponent, isDay, placeOf, trackOf, type RaceEvent } from './game/events';
+import { isDay, opponentOf, placeOf, trackOf, type RaceEvent } from './game/events';
 import { Ratings } from './game/ratings';
-import { canRace, activeCar, nightStake, raceSpecOf, setDamage, setWear, settleClimb, settleDrift, settleDuel, settleHeat, settleRace, type OwnedCar, type Save, spendRace } from './game/save';
+import { canRace, activeCar, passStake, raceSpecOf, setDamage, setWear, settleClimb, settleDrift, settleDuel, settleHeat, settlePass, settleRace, stakeFor, type OwnedCar, type Save, spendRace } from './game/save';
 import { loadSave, storeSave, useStore } from './game/storage';
+import { unlocked } from './game/home';
+import { cluesOf } from './game/clues';
 import { rivalById } from './game/story';
+import { trophyById } from './game/trophies';
 import { activeSettings, tuned, turbineSize, turboBoost } from './game/tuning';
 import { COLD, news, strain, whistle, type Condition } from './game/faults';
 import { isBroken, stranded, wearStep, type Wear } from './game/wear';
@@ -17,6 +20,7 @@ import { Controls, PadNavigator } from './input/controls';
 import { opponentAppearance, rivalAppearance } from './render/appearance';
 import type { Appearance } from './render/carModel';
 import { loadCarAssets } from './render/carAssets';
+import { Lot } from './render/lot';
 import { Showroom } from './render/showroom';
 import { View, type CameraMode } from './render/view';
 import { botInput, type BotProfile } from './sim/bot';
@@ -27,12 +31,13 @@ import { DYNO, installDyno } from './dyno';
 import { tremble } from './ui/lamps';
 import { Hud, formatTime } from './ui/hud';
 import { Menu, closeMenu, showPause } from './ui/menu';
-import { goBack, moveFocus, nextTab } from './ui/navigate';
-import { credits, refreshLive, root as menuRoot } from './ui/screen';
+import { goBack, goForward, moveFocus, nextTab } from './ui/navigate';
+import { credits, refreshLive, root as menuRoot, type Backdrop } from './ui/screen';
 
 const { track } = COURSES.tremola;
 const view = new View(document.getElementById('game') as HTMLCanvasElement);
 const showroom = new Showroom();
+const lot = new Lot();
 const hud = new Hud();
 const audio = new EngineAudio();
 
@@ -65,7 +70,9 @@ interface Race {
   tape: { first: RaceState; commands: CarInput[]; damage: Bodies };
 }
 
-/** null fuori dalla gara: si vede il garage. */
+/** Cosa si vede quando non si corre. */
+let backdrop: Backdrop = 'room';
+/** null fuori dalla gara. */
 let race: Race | null = null;
 /** L'ultima gara conclusa, finché non se ne corre un'altra. */
 let finished: Race | null = null;
@@ -88,7 +95,9 @@ const menu = new Menu({
   getSave: () => save,
   setSave: commit,
   preview: (car) => showroom.show(car),
-  frame: (framing) => showroom.frame(framing),
+  frame: show,
+  park: (...args) => lot.park(...args),
+  photo: (car) => showroom.photo(view.renderer, car),
   focus: (part) => showroom.focus(part),
   pin: (labels) => showroom.pin(labels),
   rate: (spec) => ratings.peek(spec),
@@ -96,10 +105,22 @@ const menu = new Menu({
   replay: watch,
 });
 menu.warn(loaded.warning, loaded.once);
-if (DYNO) installDyno(menu, { getSave: () => save, setSave: commit, race: start });
+if (DYNO) installDyno(menu, { getSave: () => save, setSave: commit, race: start, frame: show });
+furnish();
+
+function show(next: Backdrop): void {
+  backdrop = next;
+  if (next !== 'lot' && next !== 'road') showroom.frame(next);
+}
+
+/** Il garage mostra i progressi: luce e indizi. */
+function furnish(): void {
+  showroom.furnish(unlocked(save, 'light'), cluesOf(save.beaten).length);
+}
 
 function commit(next: Save): void {
   save = next;
+  furnish();
   void storeSave(next).then((ok) => {
     if (!ok) menu.warn('Salvataggio non riuscito: esporta i progressi prima di chiudere.');
   });
@@ -113,9 +134,9 @@ const controls = new Controls((action) => {
   }
   if (!race) return;
   if (action === 'camera') view.cameraMode = view.cameraMode === 'chase' ? 'bonnet' : 'chase';
-  // Una gara partita è già contata: ricominciare costa e lo si fa dalla pausa, che dice quanto.
-  if (action === 'restart') {
-    if (race.present || !race.counted) restart(race);
+  // Una gara partita è già contata e non si ripete: da lì in poi c'è solo la pausa.
+  if (action === 'restart' && !race.present) {
+    if (repeatable(race)) start(race.event);
     else if (!race.paused) togglePause();
   }
   if (action === 'pause') togglePause();
@@ -133,14 +154,14 @@ const appearanceOf = (car: OwnedCar): Appearance => ({
 /** Prove da soli, senza nessuno che chiuda la gara al posto nostro. */
 const timed = (e: RaceEvent): boolean => e.kind === 'climb' || e.kind === 'drift';
 
-const hasRival = (e: RaceEvent): boolean => e.kind === 'night' || dayOpponent(e) !== null;
+const hasRival = (e: RaceEvent): boolean => e.kind === 'night' || opponentOf(e) !== null;
 
 function contextFor(event: RaceEvent, mine: OwnedCar): RaceContext {
   const spec = raceSpecOf(mine);
   const road = trackOf(event);
   if (event.kind === 'night') return createContext(road, spec, tuned(carById(event.rival.car), event.rival.tuning), event.rival, event.rival.rule);
-  const opponent = dayOpponent(event);
-  if (opponent) return createContext(road, spec, tuned(carById(opponent.car), opponent.tuning), opponent, 'sprint');
+  const opponent = opponentOf(event);
+  if (opponent) return createContext(road, spec, tuned(carById(opponent.car), opponent.tuning), opponent, event.kind === 'pass' ? 'energy' : 'sprint');
   return createContext(road, spec, spec, { pace: 0, mistakeRate: 0, seed: 0 });
 }
 
@@ -153,9 +174,9 @@ function start(event: RaceEvent): void {
     menu.workshop('care');
     return;
   }
-  if (event.kind !== 'test' && !canRace(save, isDay(event))) {
+  if (event.kind !== 'test' && !canRace(save, event)) {
     leave();
-    menu.home();
+    menu.lot();
     return;
   }
   const ctx = contextFor(event, mine);
@@ -164,8 +185,8 @@ function start(event: RaceEvent): void {
   const day = isDay(event);
   race = { ctx, event, endS, carId: mine.id, wear: mine.wear, damage: [mine.damage, INTACT], boost: turboBoost(carById(mine.model), mine.tuning), condition: COLD, notice: null, prev: state, state, accumulator: 0, paused: false, present: null, drift: NO_DRIFT, counted: false, tape: { first: state, commands: [], damage: [mine.damage, INTACT] } };
   view.setStage(day ? 'day' : 'night', placeOf(event), ctx.track);
-  const opponent = dayOpponent(event);
-  view.setCars(appearanceOf(mine), event.kind === 'night' ? rivalAppearance(event.rival) : opponent && opponentAppearance(opponent));
+  const opponent = opponentOf(event);
+  view.setCars(appearanceOf(mine), event.kind === 'night' ? rivalAppearance(event.rival, save.lost[event.rival.id]) : opponent && opponentAppearance(opponent));
   audio.start();
   audio.fit(mine.model, ctx.player.redline, turbineSize(carById(mine.model), mine.tuning));
   controls.capture = true;
@@ -174,15 +195,17 @@ function start(event: RaceEvent): void {
   hud.show({ energy: hasRival(event) && ctx.rule === 'energy', lead: ctx.rule === 'lead' ? LEAD : null, day, track: ctx.track, car: mine.model, redline: ctx.player.redline, turbo: turbineSize(carById(mine.model), mine.tuning) });
 }
 
-/** Ricomincia la stessa gara. Se è chiusa e non si può ripetere, si va al risultato. */
-function restart(r: Race): void {
-  if (r.present && r.event.kind !== 'test' && (r.event.kind === 'cup' || save.calendar.left === 0)) conclude(r);
-  else start(r.event);
-}
+/** Prima del via, e nel giro di prova, si ricomincia quanto si vuole. */
+const repeatable = (r: Race): boolean => r.event.kind === 'test' || !r.counted;
 
-/** Quanto costa lasciare adesso la sfida notturna, o null se non c'è nulla da pagare. */
-const forfeit = (r: Race): number | null =>
-  (r.event.kind === 'night' && !r.present && r.state.time > 0 ? nightStake(save, r.event.rival) : null);
+/** Cosa costa lasciare adesso una sfida notturna, o null se non c'è nulla da pagare. */
+function forfeit(r: Race): string | null {
+  if (r.present || r.state.time <= 0) return null;
+  if (r.event.kind === 'pass') return credits(passStake(save, r.event.day));
+  if (r.event.kind !== 'night') return null;
+  const stake = stakeFor(save, r.event.rival);
+  return 'part' in stake ? trophyById(stake.part).name : credits(stake.credits);
+}
 
 /** Una manche di coppa già partita non si ripete: lasciarla vuol dire perderla. */
 const heatLost = (r: Race): boolean => r.event.kind === 'cup' && !r.present && r.state.time > 0;
@@ -194,30 +217,29 @@ const usedCar = (r: Race): Save => (r.event.kind === 'test' ? save : setDamage(s
 function abandon(): void {
   if (!race || race.present || race.event.kind === 'test') return;
   const used = usedCar(race);
-  if (race.event.kind === 'night' && forfeit(race) !== null) commit(settleRace(used, race.event.rival, false).save);
-  else if (heatLost(race)) commit(settleHeat(used, (race.event as RaceEvent & { kind: 'cup' }).cup, false).save);
+  const { event } = race;
+  if (event.kind === 'night' && forfeit(race) !== null) commit(settleRace(used, event.rival, false).save);
+  else if (event.kind === 'pass' && forfeit(race) !== null) commit(settlePass(used, event.day, false).save);
+  else if (heatLost(race)) commit(settleHeat(used, (event as RaceEvent & { kind: 'cup' }).cup, false).save);
   else commit(used);
 }
 
 /** Si incassa subito, una volta sola: chi riavvia o chiude dopo il traguardo non perde nulla. */
 function settle(r: Race, result: NonNullable<RaceState['result']>): () => void {
   const { event } = r;
-  const again = (): void => start(event);
   const used = usedCar(r);
   const won = result.winner === 'player';
   switch (event.kind) {
     case 'night': {
       const outcome = settleRace(used, event.rival, won);
       commit(outcome.save);
-      return () => {
-        showroom.show(rivalAppearance(event.rival));
-        menu.result(result, event.rival, outcome, again);
-      };
+      return () => menu.result(result, event.rival, outcome);
     }
+    case 'pass':
     case 'duel': {
-      const outcome = settleDuel(used, event.day, won);
+      const outcome = event.kind === 'pass' ? settlePass(used, event.day, won) : settleDuel(used, event.day, won);
       commit(outcome.save);
-      return () => menu.duelResult(result, event.opponent, outcome, again);
+      return () => menu.duelResult(result, event.opponent, outcome);
     }
     case 'cup': {
       const outcome = settleHeat(used, event.cup, won);
@@ -227,12 +249,12 @@ function settle(r: Race, result: NonNullable<RaceState['result']>): () => void {
     case 'climb': {
       const outcome = settleClimb(used, event.day, event.course, result.time);
       commit(outcome.save);
-      return () => menu.climbResult(result.time, event.day, event.course, outcome, again);
+      return () => menu.climbResult(result.time, event, outcome);
     }
     case 'drift': {
       const outcome = settleDrift(used, event.day, driftTotal(r.drift));
       commit(outcome.save);
-      return () => menu.driftResult(driftTotal(r.drift), outcome, again);
+      return () => menu.driftResult(driftTotal(r.drift), event.by, outcome);
     }
     case 'test': {
       const before = lastTest?.car === r.carId ? result.time - lastTest.time : null;
@@ -346,20 +368,13 @@ function togglePause(): void {
     abandon();
     leave();
     if (event.kind === 'test') menu.workshop();
-    else if (event.kind === 'cup') menu.cups(event.cup.id);
-    else if (event.kind === 'drift') menu.slides();
-    else if (isDay(event)) menu.day();
-    else menu.home();
+    else menu.lot();
   };
-  const cost = forfeit(race);
   const current = race;
   if (race.paused) {
-    const { left } = save.calendar;
-    const notes = [
-      cost ? `Se abbandoni o ricominci perdi ${credits(cost)}.` : heatLost(race) ? 'Se abbandoni perdi la manche.' : '',
-      race.counted && !heatLost(race) ? (left > 0 ? `Ricominciare usa un'altra gara: te ne ${left === 1 ? 'resta 1' : `restano ${left}`}.` : `Era l'ultima gara ${isDay(event) ? 'di oggi' : 'di stanotte'}: non si può ricominciare.`) : '',
-    ];
-    showPause(togglePause, heatLost(race) || (race.counted && left === 0) ? null : () => restart(current), quit, event.kind === 'test' ? 'Torna in officina' : 'Abbandona la gara', notes.filter(Boolean).join(' '));
+    const cost = forfeit(race);
+    const note = cost ? `Se abbandoni perdi: ${cost}.` : heatLost(race) ? 'Se abbandoni perdi la manche.' : repeatable(race) ? '' : 'Questa gara si corre una volta sola: se la lasci, per oggi è andata.';
+    showPause(togglePause, repeatable(race) ? () => start(current.event) : null, quit, event.kind === 'test' ? 'Torna in garage' : 'Abbandona la gara', note);
   } else closeMenu();
 }
 
@@ -397,6 +412,13 @@ function simulate(r: Race, seconds: number): void {
   }
 }
 
+/** Dietro ai menu. La testata del parcheggio sta sopra le auto solo dove lo spazio non manca. */
+function backstage(dt: number): void {
+  if (backdrop === 'lot') lot.render(view.renderer, window.innerWidth < 820 ? 96 : 0);
+  else if (backdrop === 'road' && finished) view.render(finished.state, finished.state, 1, 0);
+  else showroom.render(view.renderer, dt);
+}
+
 function frame(dt: number): void {
   if (replay) {
     playback(dt);
@@ -404,7 +426,7 @@ function frame(dt: number): void {
   }
   if (!race || race.paused) pad.update(dt);
   if (!race) {
-    showroom.render(view.renderer, dt);
+    backstage(dt);
     return;
   }
   const r = race;
@@ -418,7 +440,7 @@ function frame(dt: number): void {
   if (shaking > 0) view.addShake(shaking * dt * 0.35);
   view.dent(...r.damage);
   view.render(r.prev, r.state, r.accumulator / SIM_DT, r.paused ? 0 : dt);
-  const name = r.event.kind === 'night' ? r.event.rival.name : dayOpponent(r.event)?.name ?? null;
+  const name = r.event.kind === 'night' ? r.event.rival.name : opponentOf(r.event)?.name ?? null;
   hud.update(r.state, name, name === null ? soloNote(r) : '', r.wear, isBroken(r.wear) || r.state.result ? { ...input, throttle: 0 } : input, r.paused ? 0 : dt, r.condition, r.boost > 1);
   hud.notice(r.notice && !r.state.result && r.state.time - r.notice.at < 4 ? r.notice.text : null);
   hud.drift(r.event.kind === 'drift' ? r.drift : null, r.state.time);
@@ -437,6 +459,7 @@ const pad = new PadNavigator({
   move: (dx, dy) => { menuRoot.classList.add('driven'); moveFocus(dx, dy); },
   confirm: () => { if (menuRoot.contains(document.activeElement)) (document.activeElement as HTMLElement).click(); },
   back: () => { if (replay) stopWatching(); else goBack(); },
+  forward: () => { if (!replay) goForward(); },
   shoulder: nextTab,
   orbit: (dx, dy) => showroom.orbit(dx, dy),
 });
@@ -448,9 +471,11 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     menuRoot.classList.add('driven');
     moveFocus(step[0]!, step[1]!);
-  } else if (e.code === 'Escape' && !race) goBack();
+  } else if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  else if (e.code === 'Escape' && !race) goBack();
+  else if (e.code === 'KeyN') goForward();
 });
-// In officina l'auto si gira trascinando lo sfondo.
+// Sul banco l'auto si gira trascinando lo sfondo.
 let drag: { x: number; y: number } | null = null;
 menuRoot.addEventListener('pointerdown', (e) => {
   menuRoot.classList.remove('driven');
@@ -468,7 +493,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && race && !race.paused && race.state.time > 0) togglePause();
 });
 
-menu.home();
+menu.title();
 
 let last = performance.now();
 let manual = false;
@@ -488,13 +513,14 @@ if (import.meta.env.DEV) {
     __passoFalso: {
       stop: () => { manual = true; },
       frame,
-      /** Fa avanzare l'auto in officina senza disegnare. */
+      /** Fa avanzare l'auto in garage senza disegnare. */
       settle: (seconds: number) => showroom.advance(seconds),
       state: () => (race ?? replay)?.state ?? null,
       save: () => save,
       setSave: (s: Save) => { commit(s); menu.home(); },
+      menu,
       start: (id: string) => {
-        commit({ ...save, calendar: { ...save.calendar, night: true, left: 3 } });
+        commit({ ...save, done: [], calendar: { ...save.calendar, night: true } });
         start({ kind: 'night', rival: rivalById(id) });
       },
       /** Come advance, ma con comandi decisi da chi chiama. */

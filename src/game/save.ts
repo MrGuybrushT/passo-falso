@@ -1,24 +1,26 @@
 import { INTACT, ZONES, bodyPrice, type Damage } from './damage';
-import { FIRST_DAY, RACES, nextMorning, turn, type Calendar } from './calendar';
+import { FIRST_DAY, nextMorning, turn, type Calendar } from './calendar';
 import { CARS, STARTER_CAR, carById } from './catalog';
-import { LOOK_OPTIONS, factoryLook, type Look } from './look';
-import { climbReward, duelReward, medalFor, type DayClass } from './day';
+import { cluesOf } from './clues';
+import { climbReward, dayClass, duelReward, medalFor, passPrize, type DayClass } from './day';
 import { driftMedal } from './drift';
+import { RATES, unlocked } from './home';
+import { LOOK_OPTIONS, factoryLook, paintById, type Look } from './look';
 import type { Medal } from './medals';
 import { COURSE_IDS, type CourseId } from './courses';
 import { CUPS, HEATS, HEAT_SHARE, NEEDED, REPEAT_CUP, cupById, type Cup } from './cups';
 import { CLASSES, type ClassId } from './rating';
-import { isDay, type RaceEvent } from './events';
-import { RIVALS, kitOf, rivalById, rivalUnlocked, storyComplete, type Rival } from './story';
-import { isTrophy, trophyById } from './trophies';
+import { isDay, slotOf, type RaceEvent } from './events';
+import { CHAPTERS, RIVALS, kitOf, rivalById, rivalUnlocked, storyComplete, type Rival } from './story';
+import { CRATE, isTrophy, trophyById } from './trophies';
 import {
-  FACTORY, KNOBS, KNOB_RANGE, MAX_LEVEL, PARTS, STOCK, clampKnob, partPrice, trophyOf, tuned, tuningValue,
+  FACTORY, KNOBS, KNOB_RANGE, MAX_LEVEL, PARTS, STOCK, clampKnob, partPrice, stageOf, trophyOf, tuned, tuningValue,
   type Knob, type Part, type PartRef, type Settings, type Tuning,
 } from './tuning';
 import { FRESH, JOB_INFO, WEAR_KEYS, faultsOf, jobNeeded, jobPrice, patched, worn, type Fault, type Job, type Wear } from './wear';
 import type { CarSpec } from '../sim/car';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const SHEETS = 3;
 
 /** Un assetto memorizzato: quali pezzi e quali regolazioni. Non possiede i pezzi, li richiama. */
@@ -43,7 +45,7 @@ export interface OwnedCar extends Sheet {
   damage: Damage;
 }
 
-/** Pezzo in magazzino. Quelli comprati vanno solo sul loro modello, i trofei ovunque. */
+/** Pezzo sullo scaffale. Quelli comprati vanno solo sul loro modello, i trofei ovunque. */
 export interface Spare {
   slot: Part;
   part: PartRef;
@@ -60,8 +62,14 @@ export interface Save {
   spares: Spare[];
   activeId: number;
   nextId: number;
-  /** Rivali battuti almeno una volta: è tutto lo stato della storia. */
+  /** Rivali battuti: è tutto lo stato della storia. Capitoli, indizi e messaggi si ricavano da qui. */
   beaten: string[];
+  /** Pezzi unici vinti e ancora nostri, dal più vecchio. In palio va sempre l'ultimo. */
+  trophies: string[];
+  /** Pezzi unici persi, per rivale che li ha montati: si riprendono battendolo. */
+  lost: Record<string, string[]>;
+  /** Rate del garage già pagate. */
+  rates: number;
   races: number;
   wins: number;
   /** Miglior tempo da soli, in secondi, per strada e classe. */
@@ -70,15 +78,31 @@ export interface Save {
   drift: number;
   /** Coppe vinte almeno una volta. */
   cups: string[];
-  /** Coppa in corso: fra una manche e l'altra si può passare in officina. */
+  /** Coppa in corso: fra una manche e l'altra si può tornare in garage. */
   cup: { id: string; heat: number; won: number } | null;
   calendar: Calendar;
+  /** Chi ha già corso nella mezza giornata in corso: ognuno corre una volta sola. */
+  done: string[];
+  /** Com'era la partita all'ultimo risveglio, per il riassunto del mattino dopo. */
+  dawn: Dawn;
+  /** Introduzione già vista. */
+  begun: boolean;
+  /** Messaggi al computer già visti. */
+  read: number;
   /** Gara partita e non ancora chiusa, se lasciarla costa: chi ricarica la pagina la perde. */
-  open: { kind: 'night' | 'cup'; id: string } | null;
+  open: { kind: 'night' | 'cup' | 'pass'; id: string } | null;
   /** Giorno in cui è finita la storia, o null. */
   finished: number | null;
   /** Record personale di giorni: passa anche alle partite nuove. */
   best: number | null;
+}
+
+/** Ciò che cambia fra un risveglio e l'altro. */
+export interface Dawn {
+  money: number;
+  trophies: string[];
+  clues: number;
+  cars: number;
 }
 
 function makeCar(id: number, model: string, tuning: Tuning = STOCK, look: Look = factoryLook(model), kit: string | null = null): OwnedCar {
@@ -94,6 +118,7 @@ export function newSave(): Save {
   return {
     version: SAVE_VERSION, money: 1500, activeId: 1, nextId: 2, beaten: [], races: 0, wins: 0, records: {}, drift: 0, cups: [], cup: null,
     calendar: { ...FIRST_DAY }, open: null, finished: null, best: null, spares: [], cars: [makeCar(1, STARTER_CAR)],
+    trophies: [], lost: {}, rates: 0, done: [], begun: false, read: 0, dawn: { money: 1500, trophies: [], clues: 0, cars: 1 },
   };
 }
 
@@ -119,7 +144,9 @@ export function addCar(s: Save, model: string, tuning?: Tuning, look?: Look, kit
   return { ...s, cars: [...s.cars, makeCar(s.nextId, model, tuning, look, kit)], nextId: s.nextId + 1 };
 }
 
+/** Le auto usate si vedono solo con la luce pagata. */
 export function buyCar(s: Save, model: string): Save {
+  if (!unlocked(s, 'light')) throw new Error('Non ancora in vendita');
   return { ...addCar(pay(s, carById(model).price), model), activeId: s.nextId };
 }
 
@@ -130,7 +157,7 @@ export function resaleValue(c: OwnedCar): number {
   return half(price + tuningValue(price, c.tuning));
 }
 
-/** Vende l'auto con i pezzi comprati che ha addosso; i trofei tornano in magazzino. */
+/** Vende l'auto con i pezzi comprati che ha addosso; i trofei tornano sullo scaffale. */
 export function sellCar(s: Save, id: number): Save {
   const car = carOf(s, id);
   if (s.cars.length === 1) throw new Error('Serve almeno un\'auto');
@@ -144,21 +171,35 @@ export function sellCar(s: Save, id: number): Save {
 
 // --- Calendario.
 
-export const passTime = (s: Save): Save => ({ ...s, calendar: turn(s.calendar) });
+export const snapshot = (s: Save): Dawn => ({ money: s.money, trophies: s.trophies, clues: cluesOf(s.beaten).length, cars: s.cars.length });
+const moveTo = (s: Save, calendar: Calendar): Save => ({ ...s, calendar, done: [], dawn: calendar.day > s.calendar.day ? snapshot(s) : s.dawn });
 
-export const canRace = (s: Save, day: boolean): boolean => s.calendar.left > 0 && s.calendar.night !== day;
+export const passTime = (s: Save): Save => moveTo(s, turn(s.calendar));
+
+/** L'ora è giusta e chi propone la gara non ha ancora corso. */
+export function canRace(s: Save, event: RaceEvent): boolean {
+  const slot = slotOf(event);
+  return s.calendar.night !== isDay(event) && (slot === null || !s.done.includes(slot)) && !(event.kind === 'night' && s.beaten.includes(event.rival.id));
+}
 
 /** Alla partenza la gara è già contata: abbandonarla o ricaricare la pagina non la restituisce. */
 export function spendRace(s: Save, event: RaceEvent): Save {
-  if (!canRace(s, isDay(event))) throw new Error('Nessuna gara a quest\'ora');
-  const open: Save['open'] = event.kind === 'night' ? { kind: 'night', id: event.rival.id } : event.kind === 'cup' ? { kind: 'cup', id: event.cup.id } : null;
-  return { ...s, calendar: { ...s.calendar, left: s.calendar.left - 1 }, open };
+  if (!canRace(s, event)) throw new Error('Questa gara adesso non si corre');
+  const slot = slotOf(event);
+  const open: Save['open'] = event.kind === 'night' ? { kind: 'night', id: event.rival.id } : event.kind === 'cup' ? { kind: 'cup', id: event.cup.id }
+    : event.kind === 'pass' ? { kind: 'pass', id: event.day.id } : null;
+  // Le manche di una coppa si corrono di fila: il posto si libera quando è finita.
+  return { ...s, done: slot === null || event.kind === 'cup' ? s.done : [...s.done, slot], open };
 }
 
 /** Chiude come persa una gara rimasta aperta. */
 export function closeOpen(s: Save): Save {
   if (!s.open) return s;
-  return s.open.kind === 'night' ? settleRace(s, rivalById(s.open.id), false).save : settleHeat(s, cupById(s.open.id), false).save;
+  switch (s.open.kind) {
+    case 'night': return settleRace(s, rivalById(s.open.id), false).save;
+    case 'pass': return settlePass(s, dayClass(s.open.id), false).save;
+    case 'cup': return settleHeat(s, cupById(s.open.id), false).save;
+  }
 }
 
 const fewer = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.min(a, b));
@@ -187,7 +228,7 @@ export function locate(s: Save, car: OwnedCar, slot: Part, part: PartRef): Where
   return holder ? { car: holder } : 'missing';
 }
 
-/** Monta un pezzo posseduto; quello che c'era va in magazzino. Il pezzo 0 è quello di serie, sempre disponibile. */
+/** Monta un pezzo posseduto; quello che c'era va sullo scaffale. Il pezzo 0 è quello di serie, sempre disponibile. */
 export function mount(s: Save, id: number, slot: Part, part: PartRef): Save {
   const car = carOf(s, id);
   const where = locate(s, car, slot, part);
@@ -205,13 +246,16 @@ export function mount(s: Save, id: number, slot: Part, part: PartRef): Save {
   return replaceCar(next, { ...car, tuning: { ...car.tuning, [slot]: part } });
 }
 
-/** Compra uno stadio per il modello e lo monta. */
-export function buyPart(s: Save, id: number, slot: Part, stage: number): Save {
-  const car = carOf(s, id);
+/** Ordina uno stadio per il modello. Il Turbina lo lascia subito in garage, da montare. */
+export function orderPart(s: Save, model: string, slot: Part, stage: number): Save {
   if (!stageOnSale(s, stage)) throw new Error('Non ancora in vendita');
-  const paid = pay(s, partPrice(carById(car.model).price, slot, stage));
-  return mount({ ...paid, spares: [...paid.spares, { slot, part: stage, model: car.model }] }, id, slot, stage);
+  const paid = pay(s, partPrice(carById(model).price, slot, stage));
+  return { ...paid, spares: [...paid.spares, { slot, part: stage, model }] };
 }
+
+/** Punti dell'auto per cui in garage aspetta un pezzo di stadio più alto di quello montato. */
+export const looseParts = (s: Save, car: OwnedCar): Part[] =>
+  PARTS.filter((slot) => s.spares.some((x) => x.slot === slot && (x.model === null || x.model === car.model) && stageOf(x.part) > stageOf(car.tuning[slot])));
 
 export const spareValue = (x: Spare): number =>
   x.model === null || typeof x.part !== 'number' ? 0 : half(partPrice(carById(x.model).price, x.slot, x.part));
@@ -252,7 +296,7 @@ export function useSheet(s: Save, id: number, index: number): { save: Save; miss
   return { save, missing };
 }
 
-/** Le schede come si vedono in officina: quella in uso rispecchia l'auto. */
+/** Le schede come si vedono sul banco: quella in uso rispecchia l'auto. */
 export const sheetOf = (c: OwnedCar, index: number): Sheet | null => (index === c.sheet ? c : c.sheets[index] ?? null);
 
 // --- Estetica.
@@ -265,79 +309,129 @@ export function lookPrice(c: OwnedCar, slot: keyof Look, option: string): number
 export function buyLook(s: Save, id: number, slot: keyof Look, option: string): Save {
   const car = carOf(s, id);
   if (!LOOK_OPTIONS[slot].some((o) => o.id === option) || car.look[slot] === option) return s;
+  if (slot === 'paint' && paintById(option).booth && !unlocked(s, 'booth')) throw new Error('Serve la cabina di verniciatura');
   const look = { ...car.look, [slot]: option };
   return replaceCar(pay(s, lookPrice(car, slot, option)), { ...car, look, styles: [...new Set([...car.styles, ...stylesOf(look)])] });
 }
 
 // --- Manutenzione.
 
-export const jobCost = (c: OwnedCar, job: Job): number => jobPrice(carById(c.model).price, job);
+/** Col ponte pagato il lavoro si fa in casa, a metà prezzo. */
+const labour = (s: Save, price: number): number => (unlocked(s, 'lift') ? Math.ceil(price / 20) * 10 : price);
+
+export const jobCost = (s: Save, c: OwnedCar, job: Job): number => labour(s, jobPrice(carById(c.model).price, job));
 
 export function doJob(s: Save, id: number, job: Job): Save {
   const car = carOf(s, id);
   if (!jobNeeded(car.wear, job)) return s;
-  return replaceCar(pay(s, jobCost(car, job)), { ...car, wear: { ...car.wear, ...JOB_INFO[job].restores } });
+  return replaceCar(pay(s, jobCost(s, car, job)), { ...car, wear: { ...car.wear, ...JOB_INFO[job].restores } });
 }
 
 /** Il lavoro che rimedia a ciascun guasto. */
 export const REMEDY: Record<Fault, Job> = { engine: 'rebuild', turbo: 'turbo', clutch: 'clutch', tyres: 'tyres', brakes: 'brakes' };
 
 /** Chi ha un guasto e non può pagarlo riceve un rappezzo, ma perde la giornata. */
-export const canPatch = (s: Save, car: OwnedCar): boolean => faultsOf(car.wear).some((k) => s.money < jobCost(car, REMEDY[k]));
+export const canPatch = (s: Save, car: OwnedCar): boolean => faultsOf(car.wear).some((k) => s.money < jobCost(s, car, REMEDY[k]));
 
 export function patchCar(s: Save, id: number): Save {
   const car = carOf(s, id);
   if (!canPatch(s, car)) throw new Error('Il rappezzo è per chi non può pagare');
-  return replaceCar({ ...s, calendar: nextMorning(s.calendar) }, { ...car, wear: patched(car.wear) });
+  return replaceCar(moveTo(s, nextMorning(s.calendar)), { ...car, wear: patched(car.wear) });
 }
 
 export const setDamage = (s: Save, id: number, damage: Damage): Save => replaceCar(s, { ...carOf(s, id), damage });
-export const bodyCost = (c: OwnedCar): number => bodyPrice(carById(c.model).price, c.damage);
+export const bodyCost = (s: Save, c: OwnedCar): number => labour(s, bodyPrice(carById(c.model).price, c.damage));
 
 export function fixBody(s: Save, id: number): Save {
   const car = carOf(s, id);
-  return setDamage(pay(s, bodyCost(car)), id, INTACT);
+  return setDamage(pay(s, bodyCost(s, car)), id, INTACT);
 }
 
 export const setWear = (s: Save, id: number, wear: Wear): Save => replaceCar(s, { ...carOf(s, id), wear });
 
+// --- Il garage a rate.
+
+/** Paga la prossima rata. Con la quarta si apre la cassa dello zio. */
+export function payRate(s: Save): Save {
+  const rate = RATES[s.rates];
+  if (!rate) throw new Error('Il garage è già pagato');
+  const next = { ...pay(s, rate.price), rates: s.rates + 1 };
+  return unlocked(next, 'crate') && !unlocked(s, 'crate') ? { ...next, spares: [...next.spares, { slot: trophyById(CRATE).slot, part: CRATE, model: null }] } : next;
+}
+
+// --- La posta in palio di notte.
+
 export interface Outcome {
   save: Save;
+  /** Crediti incassati, o persi se negativo. */
   reward: number;
-  /** Modello ceduto dal boss, solo alla prima vittoria. */
+  /** Modello ceduto dal boss. */
   wonCar: string | null;
-  /** Pezzo unico vinto, solo alla prima vittoria. */
+  /** Pezzo unico vinto. */
   trophy: string | null;
-  firstWin: boolean;
+  /** Pezzi nostri che il rivale teneva, e che tornano. */
+  returned: string[];
+  /** Pezzo unico perso. */
+  lost: string | null;
   /** Con questa vittoria è finita la storia: giorni impiegati e record precedente. */
   finish: { days: number; previous: number | null } | null;
 }
 
-/** Quota del premio in rivincita: per far cassa ci sono le gare di giorno. */
-export const REPEAT_SHARE = 0.25;
-/** Quota del premio che si perde: di notte si rischiano crediti, mai auto o pezzi. */
+/** Quota del premio che paga chi perde e non ha pezzi unici da mettere in palio. */
 const STAKE_SHARE = 0.3;
 
 const tens = (n: number): number => Math.round(n / 10) * 10;
-export const nightPrize = (s: Save, r: Rival): number => tens(r.prize * (s.beaten.includes(r.id) ? REPEAT_SHARE : 1));
-/** Quanto costa perdere, mai più di quello che si ha. */
-export const nightStake = (s: Save, r: Rival): number => Math.min(s.money, tens(nightPrize(s, r) * STAKE_SHARE));
+const share = (s: Save, prize: number): number => Math.min(s.money, tens(prize * STAKE_SHARE));
 
-/** Chiude una sfida notturna. `reward` è negativo quando si perde. */
+/** Cosa si lascia a un rivale perdendo: l'ultimo pezzo unico vinto, o crediti se non se ne hanno. Mai più di quelli in cassa. */
+export type Stake = { part: string } | { credits: number };
+export function stakeFor(s: Save, r: Rival): Stake {
+  const part = s.trophies.at(-1);
+  return part === undefined ? { credits: share(s, r.prize) } : { part };
+}
+export const passStake = (s: Save, day: DayClass): number => share(s, passPrize(day));
+
+/** Toglie un pezzo unico, ovunque sia. Al suo posto torna il migliore fra quelli comprati per quell'auto. */
+function handOver(s: Save, id: string): Save {
+  const { slot } = trophyById(id);
+  const holder = s.cars.find((c) => c.tuning[slot] === id);
+  if (!holder) return { ...s, spares: s.spares.filter((x) => x.part !== id) };
+  const best = Math.max(0, ...s.spares.filter((x) => x.slot === slot && x.model === holder.model).map((x) => x.part as number));
+  return mount(replaceCar(s, { ...holder, tuning: { ...holder.tuning, [slot]: 0 } }), holder.id, slot, best);
+}
+
+/** Chiude una sfida notturna con un rivale della storia. */
 export function settleRace(s: Save, rival: Rival, won: boolean): Outcome {
-  const firstWin = won && !s.beaten.includes(rival.id);
-  const reward = won ? nightPrize(s, rival) : -nightStake(s, rival) || 0;
+  const base: Save = { ...s, open: null, races: s.races + 1, wins: s.wins + (won ? 1 : 0) };
+  const none = { wonCar: null, trophy: null, returned: [], lost: null, finish: null };
+  if (!won) {
+    const stake = stakeFor(s, rival);
+    if ('credits' in stake) return { ...none, save: { ...base, money: s.money - stake.credits }, reward: -stake.credits || 0 };
+    const after = handOver(base, stake.part);
+    return {
+      ...none, reward: 0, lost: stake.part,
+      save: { ...after, trophies: s.trophies.slice(0, -1), lost: { ...s.lost, [rival.id]: [...(s.lost[rival.id] ?? []), stake.part] } },
+    };
+  }
+  // Un rivale battuto non torna al parcheggio: non può pagare due volte.
+  if (s.beaten.includes(rival.id)) return { ...none, save: base, reward: 0 };
+  const { [rival.id]: returned = [], ...lost } = s.lost;
+  const gained = [...returned, rival.id];
   let save: Save = {
-    ...s, open: null, money: s.money + reward, races: s.races + 1, wins: s.wins + (won ? 1 : 0),
-    beaten: firstWin ? [...s.beaten, rival.id] : s.beaten,
+    ...base, money: s.money + rival.prize, beaten: [...s.beaten, rival.id], lost, trophies: [...s.trophies, ...gained],
+    spares: [...s.spares, ...gained.map((id): Spare => ({ slot: trophyById(id).slot, part: id, model: null }))],
   };
-  const wonCar = firstWin && rival.boss ? rival.car : null;
-  // Ogni rivale lascia un pezzo unico, una volta sola.
-  if (firstWin) save = { ...save, spares: [...save.spares, { slot: trophyById(rival.id).slot, part: rival.id, model: null }] };
+  const wonCar = rival.boss ? rival.car : null;
   if (wonCar) save = addCar(save, wonCar, rival.gift, rival.look, kitOf(rival));
-  const finish = firstWin && storyComplete(save.beaten) ? { days: s.calendar.day, previous: s.best } : null;
+  const finish = storyComplete(save.beaten) ? { days: s.calendar.day, previous: s.best } : null;
   if (finish) save = { ...save, finished: finish.days, best: fewer(finish.days, s.best) };
-  return { save, reward, wonCar, trophy: firstWin ? rival.id : null, firstWin, finish };
+  return { ...none, save, reward: rival.prize, wonCar, trophy: rival.id, returned, finish };
+}
+
+/** Di notte contro chi è di passaggio: si vincono o si perdono soltanto crediti. */
+export function settlePass(s: Save, day: DayClass, won: boolean): { save: Save; reward: number } {
+  const reward = won ? passPrize(day) : -passStake(s, day) || 0;
+  return { save: { ...s, open: null, money: s.money + reward, races: s.races + 1, wins: s.wins + (won ? 1 : 0) }, reward };
 }
 
 /** Duello di giorno: solo crediti. */
@@ -370,6 +464,8 @@ export function settleHeat(s: Save, cup: Cup, won: boolean): HeatOutcome {
   return {
     save: {
       ...s, open: null, money: s.money + reward, races: s.races + 1, wins: s.wins + (won ? 1 : 0),
+      // Finita la coppa, chi la proponeva se ne va per oggi.
+      done: last ? [...s.done, 'cup'] : s.done,
       cup: last ? null : { id: cup.id, heat: heat + 1, won: total },
       cups: last && champion && !s.cups.includes(cup.id) ? [...s.cups, cup.id] : s.cups,
     },
@@ -485,11 +581,26 @@ export function parseSave(raw: unknown): Save {
   });
   const trophies = [...store.map((x) => x.part), ...parsed.flatMap((c) => PARTS.map((p) => c.tuning[p]))].filter((x) => typeof x === 'string');
   if (new Set(trophies).size !== trophies.length) return fail('trofei duplicati');
+  if (!isCount(raw['rates']) || raw['rates'] > RATES.length) return fail('rate');
 
   // La storia si ricostruisce in ordine: niente boss battuti senza i loro rivali.
   if (!Array.isArray(beaten)) return fail('storia');
   const progress: string[] = [];
   for (const r of RIVALS) if (beaten.includes(r.id) && rivalUnlocked(r, progress)) progress.push(r.id);
+
+  // Ogni pezzo unico vinto è nostro oppure di un rivale ancora da battere. L'ordine decide cosa va in palio.
+  const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const ours = trophies.filter((x) => x !== CRATE) as string[];
+  const order = names(raw['trophies']).filter((x, i, all) => ours.includes(x) && all.indexOf(x) === i);
+  const won = [...ours.filter((x) => !order.includes(x)), ...order];
+  const lost: Save['lost'] = {};
+  if (isRecord(raw['lost'])) {
+    const taken = new Set(won);
+    for (const r of RIVALS.filter((x) => !progress.includes(x.id))) {
+      const parts = names(raw['lost'][r.id]).filter((x) => progress.includes(x) && !taken.has(x) && taken.add(x));
+      if (parts.length > 0) lost[r.id] = parts;
+    }
+  }
 
   const records: Save['records'] = {};
   if (isRecord(raw['records'])) {
@@ -507,17 +618,21 @@ export function parseSave(raw: unknown): Save {
     && running['heat'] < HEATS && isCount(running['won']) && running['won'] <= running['heat'] && running['won'] < NEEDED
     ? { id: running['id'] as string, heat: running['heat'], won: running['won'] } : null;
 
-  const { calendar, open, finished, best } = raw;
-  if (!isRecord(calendar) || !isCount(calendar['day']) || calendar['day'] < 1 || !isCount(calendar['left']) || calendar['left'] > RACES) return fail('calendario');
-  // Un record sotto il minimo possibile viene da una storia più corta: non vale più.
-  const days = (v: unknown): number | null => (isCount(v) && v >= Math.ceil(RIVALS.length / RACES) ? v : null);
+  const { calendar, open, finished, best, dawn } = raw;
+  if (!isRecord(calendar) || !isCount(calendar['day']) || calendar['day'] < 1) return fail('calendario');
+  // Un capitolo per notte: un record più basso viene da una storia più corta e non vale più.
+  const days = (v: unknown): number | null => (isCount(v) && v >= CHAPTERS.length ? v : null);
   const pending: Save['open'] = isRecord(open) && open['kind'] === 'night' && RIVALS.some((r) => r.id === open['id']) ? { kind: 'night', id: open['id'] as string }
+    : isRecord(open) && open['kind'] === 'pass' && CLASSES.some((c) => c.id === open['id']) ? { kind: 'pass', id: open['id'] as string }
     : isRecord(open) && open['kind'] === 'cup' && CUPS.some((c) => c.id === open['id']) ? { kind: 'cup', id: open['id'] as string } : null;
 
-  return {
+  const save: Save = {
     version: SAVE_VERSION, money, races, wins, records, drift: isCount(raw['drift']) ? raw['drift'] : 0, cups, cup, cars: parsed, spares: store, activeId: activeId as number,
     nextId: Math.max(...parsed.map((c) => c.id)) + 1, beaten: progress,
-    calendar: { day: calendar['day'], night: calendar['night'] === true, left: calendar['left'] }, open: pending,
-    finished: storyComplete(progress) ? days(finished) : null, best: days(best),
+    trophies: won, lost, rates: raw['rates'], done: [...new Set(names(raw['done']))], begun: raw['begun'] === true, read: isCount(raw['read']) ? raw['read'] : 0,
+    calendar: { day: calendar['day'], night: calendar['night'] === true }, open: pending,
+    finished: storyComplete(progress) ? days(finished) : null, best: days(best), dawn: { money, trophies: won, clues: 0, cars: parsed.length },
   };
+  const known = isRecord(dawn) && isCount(dawn['money']) && isCount(dawn['clues']) && isCount(dawn['cars']);
+  return { ...save, dawn: known ? { money: dawn['money'] as number, trophies: names(dawn['trophies']).filter(isTrophy), clues: dawn['clues'] as number, cars: dawn['cars'] as number } : snapshot(save) };
 }

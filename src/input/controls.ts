@@ -87,12 +87,14 @@ export interface MenuPad {
   move(dx: number, dy: number): void;
   confirm(): void;
   back(): void;
+  /** Y: manda avanti la giornata. */
+  forward(): void;
   /** Dorsali: scheda precedente o successiva. */
   shoulder(step: 1 | -1): void;
   orbit(dx: number, dy: number): void;
 }
 
-/** Il gamepad nei menu: croce o levetta sinistra per muoversi, A conferma, B torna indietro, levetta destra gira l'auto. */
+/** Il gamepad nei menu: croce o levetta sinistra per muoversi, A conferma, B torna indietro, Y manda avanti, levetta destra gira l'auto. */
 export class PadNavigator {
   /** Tutto premuto all'inizio: un tasto ancora giù dalla gara non deve confermare nulla. */
   private before: boolean[] = Array.from({ length: 17 }, () => true);
@@ -124,10 +126,11 @@ export class PadNavigator {
     this.last = direction;
     const [rx = 0, ry = 0] = [pad.axes[2], pad.axes[3]];
     if (Math.hypot(rx, ry) > 0.2) this.menu.orbit(rx * dt * 2.6, ry * dt * 1.2);
-    const [a, b, lb, rb] = [hit(0), hit(1), hit(4), hit(5)];
+    const [a, b, y, lb, rb] = [hit(0), hit(1), hit(3), hit(4), hit(5)];
     this.before = now;
     if (a) this.menu.confirm();
     else if (b) this.menu.back();
+    else if (y) this.menu.forward();
     else if (lb) this.menu.shoulder(-1);
     else if (rb) this.menu.shoulder(1);
   }

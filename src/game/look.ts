@@ -13,6 +13,8 @@ export interface Option {
 export interface Paint extends Option {
   upper: string;
   lower: string;
+  /** Si trova solo con la cabina di verniciatura del garage. */
+  booth?: true;
 }
 
 export const PAINTS: readonly Paint[] = [
@@ -25,6 +27,10 @@ export const PAINTS: readonly Paint[] = [
   { id: 'purple', name: 'Viola multa', price: 250, upper: '#55307d', lower: '#1a1424' },
   { id: 'silver', name: 'Grigio granito', price: 250, upper: '#8d949c', lower: '#33373d' },
   { id: 'black', name: 'Nero ghiaccio', price: 250, upper: '#17191e', lower: '#0c0d10' },
+  { id: 'dawn', name: 'Alba sul passo', price: 900, upper: '#e08a6d', lower: '#3b2a4a', booth: true },
+  { id: 'ice', name: 'Ghiaccio e lago', price: 900, upper: '#a9d3dc', lower: '#1d4a63', booth: true },
+  { id: 'copper', name: 'Rame della malga', price: 900, upper: '#9c5a34', lower: '#e6dcc4', booth: true },
+  { id: 'uncle', name: 'Bianco dello zio', price: 900, upper: '#efe9da', lower: '#7d1f1a', booth: true },
 ];
 
 export const RIMS: readonly Option[] = [

@@ -1,4 +1,4 @@
-import { FIRST_DAY, RACES } from './game/calendar';
+import { FIRST_DAY } from './game/calendar';
 import { CARS, carById } from './game/catalog';
 import { COURSES, COURSE_IDS, type CourseId } from './game/courses';
 import { dayClass, todaysOpponent } from './game/day';
@@ -11,7 +11,7 @@ import { PARTS, PART_INFO, partName, uniform } from './game/tuning';
 import { FRESH, WEAR_KEYS, type Wear, type WearKey } from './game/wear';
 import { hasTurbine, troubles } from './ui/bench';
 import type { Menu } from './ui/menu';
-import { beginScreen, button, credits, render, when } from './ui/screen';
+import { beginScreen, button, credits, render, when, type Backdrop } from './ui/screen';
 
 /**
  * Banco prova, aperto da `?dyno` nell'indirizzo. Usa un salvataggio suo e non tocca la partita vera.
@@ -23,6 +23,7 @@ interface Host {
   getSave(): Save;
   setSave(s: Save): void;
   race(event: RaceEvent): void;
+  frame(backdrop: Backdrop): void;
 }
 
 /** Un guasto da provare: a pochi secondi dal cedere, e già ceduto. */
@@ -60,7 +61,7 @@ export function installDyno(menu: Menu, host: Host): void {
     if (!measured.has(key)) measured.set(key, classOf(climbTime(COURSES.tremola.track, specOf(car))));
     return measured.get(key)!;
   };
-  // L'auto si cambia anche in officina: la targhetta deve dire sempre cosa si sta guidando.
+  // L'auto si cambia anche in garage: la targhetta deve dire sempre cosa si sta guidando.
   const label = (): void => {
     const car = activeCar(host.getSave());
     const text = `Warranty void / ${carById(car.model).name} / classe ${classNow(car)}`;
@@ -78,12 +79,13 @@ export function installDyno(menu: Menu, host: Host): void {
   /** Al banco le gare non finiscono mai. */
   const race = (night: boolean, event: (s: Save) => RaceEvent | null): void => {
     const s = host.getSave();
-    host.setSave({ ...s, calendar: { ...s.calendar, night, left: RACES } });
+    host.setSave({ ...s, calendar: { ...s.calendar, night }, done: [] });
     const e = event(host.getSave());
     if (e) host.race(e);
   };
 
   const open = (focus = 'button[data-act="edge"]'): void => {
+    host.frame('side');
     const s = host.getSave();
     const car = activeCar(s);
     const model = carById(car.model);
@@ -99,13 +101,13 @@ export function installDyno(menu: Menu, host: Host): void {
     const trials = TRIALS.map((t) => `<li><span><b>${t.name}</b><small>${t.how}</small></span>${button('edge', 'Al limite', { value: t.id, kind: 'chip' })}${button('dead', 'Rotto', { value: t.id, kind: 'chip', disabled: !t.dead })}</li>`).join('');
     const bars = WEAR_KEYS.map((k) => `<li><span><b>${NAMES[k]}</b><small>${(car.wear[k] * 100).toFixed(0)}%</small></span>${button('wear', 'Meno 10', { value: `${k}:-0.1`, kind: 'chip' })}${button('wear', 'Più 10', { value: `${k}:0.1`, kind: 'chip' })}</li>`).join('');
     const chips = <T extends string | number>(act: string, items: readonly (readonly [T, string])[], current: T): string => `<div class="row tight">${items.map(([v, label]) => button(act, label, { value: String(v), kind: 'chip', pressed: v === current })).join('')}</div>`;
-    render('dyno', `<div class="bar">${button('home', 'Indietro', { kind: 'quiet' })}${when(s)}<b class="money">${credits(s.money)}</b></div><h2>Banco prova</h2>
+    render('dyno', `<div class="bar">${button('home', 'Indietro', { kind: 'quiet back' })}${when(s)}<b class="money">${credits(s.money)}</b></div><h2>Banco prova</h2>
       <p class="dim">Salvataggio separato: la partita vera non si tocca.</p>
       <div class="card"><p><b>${model.name}</b>, classe <b class="cls cls-${mine}">${mine}</b></p><p>${fitted.length ? fitted.join('. ') : 'Tutta di serie'}.</p>
       <p>Di giorno trovi ${todaysOpponent(field, s.races).name}, classe <b class="cls cls-${field.id}">${field.id}</b>.</p></div>
       ${ailing.map((t) => `<p class="trouble">${t}</p>`).join('')}
       <h3>Parti</h3><div class="row tight">${COURSE_IDS.map((id) => button('duel', `${COURSES[id].name}, ${COURSES[id].way.toLowerCase()}`, { value: id, kind: 'primary' })).join('')}</div>
-      <div class="row tight">${button('night', `Di notte contro: ${nextRival(s.beaten)?.name ?? 'nessuno, storia finita'}`, { kind: 'primary', disabled: !nextRival(s.beaten) })}${button('bench', 'Vai in officina')}</div>
+      <div class="row tight">${button('night', `Di notte contro: ${nextRival(s.beaten)?.name ?? 'nessuno, storia finita'}`, { kind: 'primary', disabled: !nextRival(s.beaten) })}${button('bench', 'Vai all\'auto')}</div>
       <h3>Classe dell'avversario</h3>${chips('against', [['', 'La mia'], ...CLASSES.map((c) => [c.id, c.id] as const)] as const, against ?? '')}
       <h3>Rompi qualcosa</h3><ul class="trials">${trials}</ul><div class="row">${button('fresh', 'Rimetti tutto a nuovo')}</div>
       <h3>Carrozzeria</h3><div class="row tight">${Object.entries(BODIES).map(([id, b]) => button('body', b.name, { value: id, kind: 'chip' })).join('')}</div>
@@ -115,7 +117,7 @@ export function installDyno(menu: Menu, host: Host): void {
       <h3>Crediti</h3>${chips('money', [[0, 'Al verde'], [2000, '2000'], [50000, '50000']] as const, s.money)}
       <h3>Giorno</h3><div class="row tight">${button('day', 'Indietro di uno', { value: '-1', kind: 'chip', disabled: s.calendar.day <= 1 })}${button('day', 'Avanti di uno', { value: '1', kind: 'chip' })}${button('hour', s.calendar.night ? 'Fai giorno' : 'Fai notte', { kind: 'chip' })}</div>
       <h3>Usura, voce per voce</h3><ul class="trials">${bars}</ul>`, {
-      home: menu.home,
+      home: () => menu.title(),
       bench: () => menu.workshop('care'),
       edge: (id) => {
         const t = TRIALS.find((x) => x.id === id)!;
@@ -139,10 +141,10 @@ export function installDyno(menu: Menu, host: Host): void {
       night: () => race(true, (x) => { const rival = nextRival(x.beaten); return rival && { kind: 'night', rival }; }),
       car: (id) => update((x) => { const owned = x.cars.find((c) => c.model === id); return owned ? { ...x, activeId: owned.id } : { ...addCar(x, id), activeId: x.nextId }; }, `button[data-act="car"][data-value="${id}"]`),
       level: (n) => update((x, c) => withCar(x, { ...c, tuning: uniform(Number(n)) }), `button[data-act="level"][data-value="${n}"]`),
-      chapter: (i) => update((x) => ({ ...x, beaten: CHAPTERS.slice(0, Number(i)).flatMap((c) => c.rivals.map((r) => r.id)), finished: null }), `button[data-act="chapter"][data-value="${i}"]`),
+      chapter: (i) => update((x) => ({ ...x, beaten: CHAPTERS.slice(0, Number(i)).flatMap((c) => c.rivals.map((r) => r.id)), lost: {}, finished: null }), `button[data-act="chapter"][data-value="${i}"]`),
       money: (n) => update((x) => ({ ...x, money: Number(n) }), `button[data-act="money"][data-value="${n}"]`),
-      day: (step) => update((x) => ({ ...x, calendar: { ...FIRST_DAY, night: x.calendar.night, day: Math.max(1, x.calendar.day + Number(step)) } }), `button[data-act="day"][data-value="${step}"]`),
-      hour: () => update((x) => ({ ...x, calendar: { ...x.calendar, night: !x.calendar.night, left: RACES } }), 'button[data-act="hour"]'),
+      day: (step) => update((x) => ({ ...x, done: [], calendar: { ...FIRST_DAY, night: x.calendar.night, day: Math.max(1, x.calendar.day + Number(step)) } }), `button[data-act="day"][data-value="${step}"]`),
+      hour: () => update((x) => ({ ...x, done: [], calendar: { ...x.calendar, night: !x.calendar.night } }), 'button[data-act="hour"]'),
     }, focus);
   };
   menu.extra = { label: 'Banco prova', open: () => open() };
