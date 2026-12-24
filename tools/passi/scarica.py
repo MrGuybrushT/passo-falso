@@ -28,14 +28,18 @@ def call(url, data=None):
 
 
 def roads(area):
-    query = urllib.parse.urlencode({
-        'geometry': ','.join(map(str, area)), 'geometryType': 'esriGeometryEnvelope', 'tolerance': 0,
-        'layers': f'all:{LAYER}', 'geometryFormat': 'geojson', 'returnGeometry': 'true', 'sr': 2056, 'limit': LIMIT,
-    })
-    found = call(f'{API}/ech/MapServer/identify?{query}')['results']
-    if len(found) >= LIMIT:
-        raise SystemExit('Troppe strade nell\'area: il servizio ne taglia una parte, restringerla.')
-    return [[tuple(p) for p in line] for f in found if f['properties']['objektart'] not in FOOTPATHS
+    # Le pagine del servizio si sovrappongono un po': si scorre fino all'ultima e si tolgono i doppioni.
+    found, offset, page = {}, 0, None
+    while page is None or len(page) >= LIMIT:
+        query = urllib.parse.urlencode({
+            'geometry': ','.join(map(str, area)), 'geometryType': 'esriGeometryEnvelope', 'tolerance': 0,
+            'layers': f'all:{LAYER}', 'geometryFormat': 'geojson', 'returnGeometry': 'true', 'sr': 2056,
+            'limit': LIMIT, 'offset': offset,
+        })
+        page = call(f'{API}/ech/MapServer/identify?{query}')['results']
+        found |= {f['id']: f for f in page}
+        offset += LIMIT
+    return [[tuple(p) for p in line] for f in found.values() if f['properties']['objektart'] not in FOOTPATHS
             for line in f['geometry']['coordinates']]
 
 

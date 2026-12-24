@@ -19,6 +19,12 @@ const LANDSCAPE: Record<Place, Landscape> = {
   tremola: { grass: '#33422f', rock: '#5b5a58', tree: '#2f4a35', plants: 5200, wood: 0.8 },
   // Più largo e più alto: pascolo, sassi e larici che d'autunno ingialliscono.
   lucomagno: { grass: '#4a4a30', rock: '#6d6a63', tree: '#6b5a2c', plants: 4200, wood: 0.5 },
+  // Sopra i duemila metri gli alberi si arrendono: erba magra, pietraie e qualche larice testardo.
+  novena: { grass: '#4b4d38', rock: '#77756f', tree: '#5d5a34', plants: 5600, wood: 0.08 },
+  // Dossi di granito levigati dai ghiacciai, brughiera e pini mughi bassi.
+  sanbernardino: { grass: '#46502f', rock: '#807d78', tree: '#33472f', plants: 5200, wood: 0.35 },
+  // Conca spoglia e fredda: prato corto, scisto scuro, quasi nessun albero.
+  spluga: { grass: '#3f4a34', rock: '#5f6266', tree: '#3a4a38', plants: 4600, wood: 0.15 },
 };
 
 type Nearest = { d: number; road: number; ground: number };

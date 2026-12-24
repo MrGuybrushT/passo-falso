@@ -126,8 +126,8 @@ def without_bridges(dist, height):
     return dist[keep], height[keep]
 
 
-def bends(k):
-    """Curve vere e proprie: da dove la strada comincia a girare a dove smette."""
+def bends(k, widest=70, least=45, longest=360):
+    """Curve da segnalare, più strette di `widest` metri e di almeno `least` gradi: da dove la strada comincia a girare a dove smette."""
     out = []
     i = 0
     while i < len(k):
@@ -135,18 +135,22 @@ def bends(k):
         while j < len(k) and np.sign(k[j]) == np.sign(k[i]):
             j += 1
         peak = np.abs(k[i:j]).max()
-        inside = i + np.flatnonzero(np.abs(k[i:j]) > max(0.5 * peak, 0.006))
+        inside = i + np.flatnonzero(np.abs(k[i:j]) > max(0.5 * peak, 0.42 / widest))
         a, b = (inside[0], inside[-1] + 1) if len(inside) else (i, i)
         angle = np.degrees(np.abs(k[a:b].sum()) * STEP)
-        if angle >= 45 and peak > 1 / 70:
-            out.append({
-                'da': int(a), 'a': int(b), 'verso': int(np.sign(k[i])),
-                'raggio': round(float(1 / np.mean(np.sort(np.abs(k[a:b]))[-(b - a) * 2 // 3:])), 1), 'angolo': round(float(angle)),
-            })
+        if angle >= least and peak > 1 / widest:
+            # Oltre `longest` gradi sono due curve attaccate: si dividono dove la strada si apre.
+            cuts = [a, a + int(np.argmin(np.abs(k[a + (b - a) // 4:b - (b - a) // 4]))) + (b - a) // 4, b] if angle > longest else [a, b]
+            for a, b in zip(cuts, cuts[1:]):
+                out.append({
+                    'da': int(a), 'a': int(b), 'verso': int(np.sign(k[i])),
+                    'raggio': round(float(1 / np.mean(np.sort(np.abs(k[a:b]))[-(b - a) * 2 // 3:])), 1),
+                    'angolo': round(float(np.degrees(np.abs(k[a:b].sum()) * STEP))),
+                })
         i = j
     # Le controcurve che aprono e chiudono un tornante ne fanno parte: segnalarle a parte confonde e basta.
     turns = [c for c in out if c['angolo'] >= 100]
-    alone = lambda c: all(c['da'] - t['a'] > 7 or t['da'] - c['a'] > 7 for t in turns)
+    alone = lambda c: all(c['da'] - t['a'] > 7 or t['da'] - c['a'] > 7 or c['verso'] == t['verso'] for t in turns)
     return [c for c in out if c['angolo'] >= 100 or alone(c)]
 
 
@@ -168,7 +172,7 @@ def build(name, cfg):
     k = np.r_[0, np.diff(h) / STEP, 0]
     k = smooth(k, 1)
     slope = np.gradient(y, STEP)
-    corners = bends(k)
+    corners = bends(k, *cfg.get('curve', []))
     out = {
         'fonte': raw['fonte'], 'scaricato': raw['scaricato'],
         'direzione': round(float(h[0]), 5), 'quota': round(float(y[0]), 1), 'curve': corners,
