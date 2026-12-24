@@ -2,10 +2,11 @@ import { carById } from '../game/catalog';
 import { LOOK_NAMES, LOOK_OPTIONS, PAINTS, type Look } from '../game/look';
 import { classOf, toNextClass } from '../game/rating';
 import {
-  SHEETS, activeCar, buyLook, buyPart, canPatch, doJob, jobCost, locate, lookPrice, mount, patchCar, resetKnobs, sellSpare,
+  SHEETS, activeCar, bodyCost, buyLook, buyPart, canPatch, doJob, fixBody, jobCost, locate, lookPrice, mount, patchCar, resetKnobs, sellSpare,
   setKnob, sheetOf, spareValue, specOf, stageOnSale, stageSeller, useSheet, type OwnedCar, type Save,
 } from '../game/save';
-import { MECHANIC, PATCH_OFFER, TURBO_FITTED, greeting, jobDone, patchDone } from '../game/mechanic';
+import { worst } from '../game/damage';
+import { BODY_DONE, MECHANIC, PATCH_OFFER, TURBO_FITTED, greeting, jobDone, patchDone } from '../game/mechanic';
 import { rivalById } from '../game/story';
 import { TROPHIES } from '../game/trophies';
 import {
@@ -20,7 +21,7 @@ export type BenchMode = 'parts' | 'knobs' | 'look' | 'care' | 'store';
 
 const MODES: [BenchMode, string][] = [['parts', 'Pezzi'], ['knobs', 'Regolazioni'], ['look', 'Estetica'], ['care', 'Manutenzione'], ['store', 'Magazzino']];
 
-const WEAR_NAMES: Record<WearKey, string> = { oil: 'Olio', engine: 'Motore', turbo: 'Turbina', clutch: 'Frizione', tyres: 'Gomme', brakes: 'Freni', alignment: 'Convergenza', clean: 'Carrozzeria' };
+const WEAR_NAMES: Record<WearKey, string> = { oil: 'Olio', engine: 'Motore', turbo: 'Turbina', clutch: 'Frizione', tyres: 'Gomme', brakes: 'Freni', alignment: 'Convergenza', clean: 'Pulizia' };
 
 const WEAR_TROUBLE: Record<WearKey, string> = {
   oil: 'Olio alla fine: senza, il motore si rompe in poche gare.',
@@ -39,6 +40,11 @@ const WEAR_FAULT: Record<Fault, string> = {
 };
 
 export const hasTurbine = (c: OwnedCar): boolean => turbineSize(carById(c.model), c.tuning) > 0;
+
+const meter = (name: string, value: number, low: boolean): string => {
+  const n = Math.round(value * 100);
+  return `<div class="wear"><span>${name}</span><span class="meter ${low ? 'low' : ''}" role="img" aria-label="${n} su 100"><i style="width:${n}%"></i></span></div>`;
+};
 
 /** Guai da mostrare, dal più grave. */
 export function troubles(c: OwnedCar): string[] {
@@ -87,7 +93,7 @@ export class Bench {
     const look = this.look ?? car.look;
     const next = tuned(model, tuning, car.settings);
     this.host.frame('bench');
-    this.host.preview({ spec: next, look, tuning, kit: car.kit, height: activeSettings(tuning, car.settings).height, clean: car.wear.clean });
+    this.host.preview({ spec: next, look, tuning, kit: car.kit, height: activeSettings(tuning, car.settings).height, clean: car.wear.clean, damage: car.damage });
     beginScreen();
 
     const tabs = Array.from({ length: SHEETS }, (_, i) => {
@@ -133,6 +139,7 @@ export class Bench {
         },
         undress: () => { this.look = null; this.draw('button[data-act="mode"][data-value="look"]'); },
         job: (j) => { this.host.setSave(doJob(s, car.id, j as Job)); this.said = jobDone(j as Job); this.draw('button[data-act="job"]:enabled'); },
+        body: () => { this.host.setSave(fixBody(s, car.id)); this.said = BODY_DONE; this.draw('button[data-act="job"]:enabled'); },
         patch: () => { this.host.setSave(patchCar(s, car.id)); this.said = patchDone(s.calendar.day + 1); this.draw('button[data-act="test"]'); },
         sell: (i) => { this.host.setSave(sellSpare(s, Number(i))); this.draw('button[data-act="sell"]:enabled'); },
       },
@@ -280,18 +287,20 @@ export class Bench {
     const bars = WEAR_KEYS.filter((k) => k !== 'turbo' || hasTurbine(car)).map((k) => {
       const v = car.wear[k];
       const low = WARN[k] > 0 && v < WARN[k];
-      return `<div class="wear"><span>${WEAR_NAMES[k]}</span><span class="meter ${low ? 'low' : ''}" role="img" aria-label="${Math.round(v * 100)} su 100"><i style="width:${Math.round(v * 100)}%"></i></span></div>`;
+      return meter(WEAR_NAMES[k], v, low);
     }).join('');
     const jobs = JOBS.filter((j) => (j === 'rebuild' ? isBroken(car.wear) : j === 'turbo' ? hasTurbine(car) : j !== 'service' || !isBroken(car.wear))).map((j) => {
       const cost = jobCost(car, j);
       const needed = jobNeeded(car.wear, j);
       return button('job', `<span>${JOB_INFO[j].name}</span><small>${needed ? credits(cost) : 'A posto'}</small>`, { value: j, kind: 'item', disabled: !needed || cost > s.money });
     }).join('');
+    const bill = bodyCost(car);
+    const body = button('body', `<span>Carrozzeria</span><small>${bill > 0 ? credits(bill) : 'A posto'}</small>`, { kind: 'item', disabled: bill === 0 || bill > s.money });
     const patch = canPatch(s, car)
       ? `<div class="card rescue">${button('patch', 'Accetta il rappezzo', { kind: 'primary' })}</div>` : '';
-    const words = this.said ?? (canPatch(s, car) ? PATCH_OFFER : greeting(car.wear, hasTurbine(car)));
-    return `<figure class="mechanic"><blockquote>${words}</blockquote><figcaption>${MECHANIC}</figcaption></figure>${patch}<h3>Come sta</h3>${bars}<h3>Lavori</h3><div class="list">${jobs}</div>
-      <p class="dim small">Il tagliando comprende l'olio. Sporco a parte, sopra la soglia di spia l'auto va come nuova.</p>`;
+    const words = this.said ?? (canPatch(s, car) ? PATCH_OFFER : greeting(car.wear, hasTurbine(car), car.damage));
+    return `<figure class="mechanic"><blockquote>${words}</blockquote><figcaption>${MECHANIC}</figcaption></figure>${patch}<h3>Come sta</h3>${bars}${meter('Carrozzeria', 1 - worst(car.damage), false)}<h3>Lavori</h3><div class="list">${jobs}${body}</div>
+      <p class="dim small">Il tagliando comprende l'olio. Sopra la soglia di spia l'auto va come nuova. Sporco e botte si vedono e basta.</p>`;
   }
 
   private storePanel(s: Save): string {

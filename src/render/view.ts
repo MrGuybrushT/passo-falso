@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COURSES, type Place } from '../game/courses';
+import type { Damage } from '../game/damage';
 import type { CarState } from '../sim/car';
 import { clamp, lerp, wrapAngle } from '../sim/math';
 import type { RaceState } from '../sim/race';
@@ -111,6 +112,12 @@ export class View {
     this.snap = true;
     this.shake = 0;
     for (const p of this.puffs) p.age = 9;
+  }
+
+  /** Danni visibili, giocatore e avversario. */
+  dent(player: Damage, bot: Damage): void {
+    this.models?.player.dent(player);
+    this.models?.bot?.dent(bot);
   }
 
   addShake(amount: number): void {

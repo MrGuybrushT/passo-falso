@@ -2,11 +2,12 @@ import './ui/style.css';
 import { EngineAudio } from './audio/engine';
 import { carById } from './game/catalog';
 import { COURSES } from './game/courses';
+import { INTACT, damageStep, type Damage } from './game/damage';
 import { DRIFT_TARGETS, NO_DRIFT, driftStep, driftTotal, type DriftScore } from './game/drift';
 import { MEDALS } from './game/medals';
 import { dayOpponent, isDay, placeOf, trackOf, type RaceEvent } from './game/events';
 import { Ratings } from './game/ratings';
-import { canRace, activeCar, nightStake, raceSpecOf, setWear, settleClimb, settleDrift, settleDuel, settleHeat, settleRace, type OwnedCar, type Save, spendRace } from './game/save';
+import { canRace, activeCar, nightStake, raceSpecOf, setDamage, setWear, settleClimb, settleDrift, settleDuel, settleHeat, settleRace, type OwnedCar, type Save, spendRace } from './game/save';
 import { loadSave, storeSave, useStore } from './game/storage';
 import { rivalById } from './game/story';
 import { activeSettings, tuned, turbineSize, turboBoost } from './game/tuning';
@@ -35,6 +36,8 @@ const showroom = new Showroom();
 const hud = new Hud();
 const audio = new EngineAudio();
 
+type Bodies = readonly [Damage, Damage];
+
 interface Race {
   ctx: RaceContext;
   event: RaceEvent;
@@ -42,6 +45,8 @@ interface Race {
   endS: number;
   carId: number;
   wear: Wear;
+  /** Carrozzeria, giocatore e avversario. L'avversario parte sempre intatto. */
+  damage: Bodies;
   /** Moltiplicatore di coppia della turbina, di serie o montata: 1 senza. */
   boost: number;
   condition: Condition;
@@ -57,14 +62,14 @@ interface Race {
   /** Partita e tolta dal calendario. */
   counted: boolean;
   /** Stato iniziale e comandi di ogni passo: la simulazione è deterministica, bastano per rivederla. */
-  tape: { first: RaceState; commands: CarInput[] };
+  tape: { first: RaceState; commands: CarInput[]; damage: Bodies };
 }
 
 /** null fuori dalla gara: si vede il garage. */
 let race: Race | null = null;
 /** L'ultima gara conclusa, finché non se ne corre un'altra. */
 let finished: Race | null = null;
-let replay: { race: Race; at: number; prev: RaceState; state: RaceState; accumulator: number; camera: CameraMode } | null = null;
+let replay: { race: Race; at: number; prev: RaceState; state: RaceState; accumulator: number; camera: CameraMode; damage: Bodies } | null = null;
 let input: CarInput = NO_INPUT;
 
 if (DYNO) useStore('dyno');
@@ -122,7 +127,7 @@ let lastTest: { car: number; time: number } | null = null;
 
 const appearanceOf = (car: OwnedCar): Appearance => ({
   spec: raceSpecOf(car), look: car.look, tuning: car.tuning, kit: car.kit,
-  height: activeSettings(car.tuning, car.settings).height, clean: car.wear.clean,
+  height: activeSettings(car.tuning, car.settings).height, clean: car.wear.clean, damage: car.damage,
 });
 
 /** Prove da soli, senza nessuno che chiuda la gara al posto nostro. */
@@ -157,7 +162,7 @@ function start(event: RaceEvent): void {
   const state = { ...createRace(ctx), ...(hasRival(event) ? {} : { time: 0 }) };
   const endS = event.kind === 'test' ? TEST_END : ctx.track.finishS;
   const day = isDay(event);
-  race = { ctx, event, endS, carId: mine.id, wear: mine.wear, boost: turboBoost(carById(mine.model), mine.tuning), condition: COLD, notice: null, prev: state, state, accumulator: 0, paused: false, present: null, drift: NO_DRIFT, counted: false, tape: { first: state, commands: [] } };
+  race = { ctx, event, endS, carId: mine.id, wear: mine.wear, damage: [mine.damage, INTACT], boost: turboBoost(carById(mine.model), mine.tuning), condition: COLD, notice: null, prev: state, state, accumulator: 0, paused: false, present: null, drift: NO_DRIFT, counted: false, tape: { first: state, commands: [], damage: [mine.damage, INTACT] } };
   view.setStage(day ? 'day' : 'night', placeOf(event), ctx.track);
   const opponent = dayOpponent(event);
   view.setCars(appearanceOf(mine), event.kind === 'night' ? rivalAppearance(event.rival) : opponent && opponentAppearance(opponent));
@@ -182,10 +187,13 @@ const forfeit = (r: Race): number | null =>
 /** Una manche di coppa già partita non si ripete: lasciarla vuol dire perderla. */
 const heatLost = (r: Race): boolean => r.event.kind === 'cup' && !r.present && r.state.time > 0;
 
+/** L'auto torna com'è uscita dalla gara. Il giro di prova non lascia segni. */
+const usedCar = (r: Race): Save => (r.event.kind === 'test' ? save : setDamage(setWear(save, r.carId, r.wear), r.carId, r.damage[0]));
+
 /** Chi abbandona o ricomincia ha comunque consumato l'auto, e di notte paga come chi perde. */
 function abandon(): void {
   if (!race || race.present || race.event.kind === 'test') return;
-  const used = setWear(save, race.carId, race.wear);
+  const used = usedCar(race);
   if (race.event.kind === 'night' && forfeit(race) !== null) commit(settleRace(used, race.event.rival, false).save);
   else if (heatLost(race)) commit(settleHeat(used, (race.event as RaceEvent & { kind: 'cup' }).cup, false).save);
   else commit(used);
@@ -195,7 +203,7 @@ function abandon(): void {
 function settle(r: Race, result: NonNullable<RaceState['result']>): () => void {
   const { event } = r;
   const again = (): void => start(event);
-  const used = setWear(save, r.carId, r.wear);
+  const used = usedCar(r);
   const won = result.winner === 'player';
   switch (event.kind) {
     case 'night': {
@@ -258,13 +266,23 @@ function conclude(r: Race): void {
 
 const stepOf = (r: Race, state: RaceState, cmd: CarInput): RaceState => (hasRival(r.event) ? stepRace(r.ctx, state, cmd) : stepSolo(r.ctx, state, cmd, r.endS));
 
+/** Danni di entrambi dopo un passo. */
+function bump(r: Race, [mine, his]: Bodies, { player, bot }: RaceState): Bodies {
+  const rival = hasRival(r.event);
+  return [
+    damageStep(mine, r.ctx.player, r.ctx.track, player, rival ? bot : null),
+    rival ? damageStep(his, r.ctx.bot, r.ctx.track, bot, player) : his,
+  ];
+}
+
 const NEXT_CAMERA: Record<CameraMode, CameraMode> = { roadside: 'chase', chase: 'bonnet', bonnet: 'roadside' };
 const caption = document.getElementById('replay')!;
 
 function watch(): void {
   if (!finished) return;
-  const { first } = finished.tape;
-  replay = { race: finished, at: 0, prev: first, state: first, accumulator: 0, camera: view.cameraMode };
+  const { first, damage } = finished.tape;
+  replay = { race: finished, at: 0, prev: first, state: first, accumulator: 0, camera: view.cameraMode, damage };
+  view.dent(...damage);
   // Il conto alla rovescia l'hanno già visto tutti: se ne tiene solo l'ultimo secondo.
   while (replay.state.time < -1) advanceReplay(replay);
   view.cameraMode = 'roadside';
@@ -279,6 +297,7 @@ function watch(): void {
 function advanceReplay(p: NonNullable<typeof replay>): void {
   p.prev = p.state;
   p.state = stepOf(p.race, p.state, p.race.tape.commands[p.at++]!);
+  p.damage = bump(p.race, p.damage, p.state);
 }
 
 function stopWatching(): void {
@@ -306,6 +325,7 @@ function playback(dt: number): void {
   }
   const cmd = commands[Math.max(0, p.at - 1)]!;
   audio.update(p.state.player, cmd.throttle, !p.state.result, { spool: 1, whistle: 0, dead: p.race.wear.turbo <= 0 });
+  view.dent(...p.damage);
   view.render(p.prev, p.state, Math.min(1, p.accumulator / SIM_DT), dt);
   if (p.at >= commands.length) stopWatching();
 }
@@ -357,6 +377,7 @@ function simulate(r: Race, seconds: number): void {
     r.tape.commands.push(cmd);
     r.state = stepOf(r, r.state, cmd);
     const { player, result } = r.state;
+    r.damage = bump(r, r.damage, r.state);
     if (!r.counted && r.event.kind !== 'test' && r.state.time > 0) {
       r.counted = true;
       commit(spendRace(save, r.event));
@@ -395,6 +416,7 @@ function frame(dt: number): void {
   const shaking = r.paused || r.state.result ? 0 : tremble(r.wear, r.state.player.vx);
   controls.rumble(shaking);
   if (shaking > 0) view.addShake(shaking * dt * 0.35);
+  view.dent(...r.damage);
   view.render(r.prev, r.state, r.accumulator / SIM_DT, r.paused ? 0 : dt);
   const name = r.event.kind === 'night' ? r.event.rival.name : dayOpponent(r.event)?.name ?? null;
   hud.update(r.state, name, name === null ? soloNote(r) : '', r.wear, isBroken(r.wear) || r.state.result ? { ...input, throttle: 0 } : input, r.paused ? 0 : dt, r.condition, r.boost > 1);

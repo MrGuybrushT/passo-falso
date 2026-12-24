@@ -2,9 +2,10 @@ import { FIRST_DAY, RACES } from './game/calendar';
 import { CARS, carById } from './game/catalog';
 import { COURSES, COURSE_IDS, type CourseId } from './game/courses';
 import { dayClass, todaysOpponent } from './game/day';
+import { INTACT, type Damage } from './game/damage';
 import type { RaceEvent } from './game/events';
 import { CLASSES, classOf, climbTime, type ClassId } from './game/rating';
-import { activeCar, addCar, setWear, specOf, type OwnedCar, type Save } from './game/save';
+import { activeCar, addCar, setDamage, setWear, specOf, type OwnedCar, type Save } from './game/save';
 import { CHAPTERS, nextRival } from './game/story';
 import { PARTS, PART_INFO, partName, uniform } from './game/tuning';
 import { FRESH, WEAR_KEYS, type Wear, type WearKey } from './game/wear';
@@ -33,6 +34,14 @@ const TRIALS: { id: string; name: string; how: string; edge: Partial<Wear>; dead
   { id: 'tyres', name: 'Gomme', how: 'Trema lo sterzo, poi fora', edge: { tyres: 0.03 }, dead: { tyres: 0 } },
   { id: 'clutch', name: 'Frizione', how: 'Gas col freno a mano per finirla', edge: { clutch: 0.06 }, dead: { clutch: 0 } },
 ];
+
+/** Carrozzerie pronte da guardare, senza dover sbattere. */
+const BODIES: Record<string, { name: string; damage: Damage }> = {
+  scratched: { name: 'Graffiata', damage: { ...INTACT, left: 0.22, right: 0.2, noseLeft: 0.22, tailRight: 0.18 } },
+  dented: { name: 'Ammaccata', damage: { ...INTACT, nose: 0.3, noseLeft: 0.45, left: 0.3, tailRight: 0.4, right: 0.25 } },
+  smashed: { name: 'Fari rotti', damage: { ...INTACT, nose: 0.45, noseLeft: 0.65, left: 0.3, tail: 0.35, tailRight: 0.62 } },
+  wrecked: { name: 'Paraurti giù', damage: { nose: 0.7, noseLeft: 1, left: 0.55, tailLeft: 0.4, tail: 0.6, tailRight: 0.9, right: 0.5, noseRight: 0.45 } },
+};
 
 const NAMES: Record<WearKey, string> = { oil: 'Olio', engine: 'Motore', turbo: 'Turbina', clutch: 'Frizione', tyres: 'Gomme', brakes: 'Freni', alignment: 'Convergenza', clean: 'Pulizia' };
 
@@ -98,6 +107,7 @@ export function installDyno(menu: Menu, host: Host): void {
       <div class="row tight">${button('night', `Di notte contro: ${nextRival(s.beaten)?.name ?? 'nessuno, storia finita'}`, { kind: 'primary', disabled: !nextRival(s.beaten) })}${button('bench', 'Vai in officina')}</div>
       <h3>Classe dell'avversario</h3>${chips('against', [['', 'La mia'], ...CLASSES.map((c) => [c.id, c.id] as const)] as const, against ?? '')}
       <h3>Rompi qualcosa</h3><ul class="trials">${trials}</ul><div class="row">${button('fresh', 'Rimetti tutto a nuovo')}</div>
+      <h3>Carrozzeria</h3><div class="row tight">${Object.entries(BODIES).map(([id, b]) => button('body', b.name, { value: id, kind: 'chip' })).join('')}</div>
       <h3>Auto</h3>${chips('car', CARS.map((c) => [c.id, c.name] as const), car.model)}
       <h3>Pezzi</h3>${chips('level', [0, 1, 2, 3].map((n) => [n, n === 0 ? 'Di serie' : `Stadio ${n}`] as const), level)}
       <h3>Capitolo</h3>${chips('chapter', CHAPTERS.map((_, i) => [i, String(i + 1)] as const), chapter)}
@@ -114,7 +124,8 @@ export function installDyno(menu: Menu, host: Host): void {
         const t = TRIALS.find((x) => x.id === id)!;
         update((x, c) => wear(t.turbine && !hasTurbine(c) ? withCar(x, { ...c, tuning: { ...c.tuning, turbo: 2 } }) : x, c, { ...FRESH, ...t.dead }), `button[data-act="dead"][data-value="${id}"]`);
       },
-      fresh: () => update((x, c) => wear(x, c, FRESH), 'button[data-act="fresh"]'),
+      body: (id) => update((x, c) => setDamage(x, c.id, BODIES[id]!.damage), `button[data-act="body"][data-value="${id}"]`),
+      fresh: () => update((x, c) => setDamage(wear(x, c, FRESH), c.id, INTACT), 'button[data-act="fresh"]'),
       wear: (v) => {
         const [k, step] = v.split(':') as [WearKey, string];
         update((x, c) => wear(x, c, { [k]: Math.min(1, Math.max(0, Math.round((c.wear[k] + Number(step)) * 100) / 100)) }), `button[data-act="wear"][data-value="${v}"]`);

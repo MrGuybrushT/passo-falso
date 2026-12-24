@@ -85,7 +85,7 @@ export class Showroom {
   }
 
   show(car: Appearance): void {
-    const key = `${car.spec.id}/${car.look.paint}/${car.look.rims}/${car.look.wing}/${Object.values(car.tuning ?? {}).join('')}/${car.kit ?? ''}/${car.height ?? 0}/${(car.clean ?? 1).toFixed(1)}`;
+    const key = `${car.spec.id}/${car.look.paint}/${car.look.rims}/${car.look.wing}/${Object.values(car.tuning ?? {}).join('')}/${car.kit ?? ''}/${car.height ?? 0}/${(car.clean ?? 1).toFixed(1)}/${Object.values(car.damage ?? {}).map((v) => v.toFixed(2)).join()}`;
     if (key === this.key) return;
     this.key = key;
     this.model?.dispose();

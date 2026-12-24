@@ -58,6 +58,7 @@ Le gare durano pochi minuti. Il resto del tempo lo passi qui, a convincerti che 
 - **Regolazioni fini** di rapporti, freni, altezza e barre. Le sbloccano i pezzi giusti, e c'è un tasto per tornare indietro e dare la colpa alle gomme.
 - **Manutenzione.** L'olio si cambia, le gomme finiscono, il motore ignorato si rompe. Avvisa, prima: le spie sul cruscotto non sono decorazioni natalizie.
 - **Guasti.** Turbine senz'olio, motori bolliti, pastiglie finite, gomme forate, frizioni torturate. Niente sfortuna: se succede, è colpa tua.
+- **Carrozzeria.** I guardrail lasciano il segno: graffi, ammaccature, fari rotti, paraurti che penzola. L'auto va identica, la dignità meno. I segni restano finché non paghi, e anche i rivali si portano i loro fino al traguardo.
 - **Il Turbina,** il meccanico. Ripara tutto e commenta tutto. Se sei al verde ti rappezza l'auto gratis, ma ci mette fino a domani.
 - **Giro di prova:** due tornanti e si torna ai ferri.
 
@@ -110,6 +111,8 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | Limiti delle classi | `src/game/rating.ts` |
 | Usura e manutenzione | `src/game/wear.ts` |
 | Guasti in gara | `src/game/faults.ts` |
+| Danni: zone, soglie e conto | `src/game/damage.ts` |
+| Aspetto di graffi, ammaccature e paraurti | `src/render/bodywork.ts` |
 | Battute del Turbina | `src/game/mechanic.ts` |
 | Colori del quadrante, auto per auto | `src/ui/dials.ts` |
 | Voce del motore, auto per auto | `src/audio/voices.ts` |
@@ -127,7 +130,7 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | Colori, cerchi e alettoni | `src/game/look.ts` |
 | Consumo di energia in gara | costanti in `src/sim/race.ts` |
 
-Per provare i guasti senza meritarseli c'è il banco prova: `http://localhost:5173/?dyno`. Ha un salvataggio suo e nessuna garanzia.
+Per provare guasti e danni senza meritarseli c'è il banco prova: `http://localhost:5173/?dyno`. Ha un salvataggio suo e nessuna garanzia.
 
 La Falena di serie è il riferimento di guida: un test ne blocca il comportamento. Se la si ritara di proposito, vanno aggiornati i valori attesi in `tests/sim.test.ts`.
 
@@ -152,7 +155,7 @@ Finché il gioco è in costruzione, una versione nuova può azzerarli. Avvisa, m
 
 - **Tracciati:** disegnati a mano sulle misure dei passi veri, non ancora derivati da OpenStreetMap. I tornanti sono numerati in attesa dei nomi reali.
 
-Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md).
+Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md).
 
 Il codice l'ha scritto Claude Code. Le idee, le pretese e i guardrail piegati nei collaudi sono di un essere umano.
 

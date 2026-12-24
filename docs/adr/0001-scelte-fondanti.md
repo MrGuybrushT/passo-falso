@@ -90,7 +90,7 @@ Un passo, un'auto, un bot, SP Battle. **Garage, tuning ed economia sono esclusi.
 
 Questi punti non sono decisi e richiederanno un ADR dedicato:
 
-- **Danni visivi da collisione.**
+- **Danni visivi da collisione.** Realizzati in seguito: [ADR 0012](0012-danni-estetici.md).
 - **Ribaltamenti.** Un motore fisico come Rapier andrà valutato solo in quel momento.
 
 ## Alternative scartate

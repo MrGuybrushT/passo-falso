@@ -99,7 +99,7 @@ export class Menu {
   }
 
   private previewOwned(c: OwnedCar): void {
-    this.host.preview({ spec: specOf(c), look: c.look, tuning: c.tuning, kit: c.kit, height: activeSettings(c.tuning, c.settings).height, clean: c.wear.clean });
+    this.host.preview({ spec: specOf(c), look: c.look, tuning: c.tuning, kit: c.kit, height: activeSettings(c.tuning, c.settings).height, clean: c.wear.clean, damage: c.damage });
   }
 
   workshop(mode: BenchMode = 'parts', message = ''): void {

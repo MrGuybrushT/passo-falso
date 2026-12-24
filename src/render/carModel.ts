@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { carById } from '../game/catalog';
+import { INTACT, SMASHED, type Damage } from '../game/damage';
 import { paintById, type Look } from '../game/look';
 import { STOCK, stageOf, trophyOf, type Part, type Tuning } from '../game/tuning';
 import { clamp } from '../sim/math';
 import type { CarSpec, CarState } from '../sim/car';
+import { buildBodywork, hullOf } from './bodywork';
 import { infoOf, piecesOf, reflectionMap } from './carAssets';
 import { kitFits } from './kits';
 
@@ -18,6 +20,7 @@ export interface Appearance {
   clean?: number;
   /** Kit unico del boss che ha ceduto l'auto. */
   kit?: string | null;
+  damage?: Damage;
 }
 
 export interface CarModel {
@@ -25,6 +28,8 @@ export interface CarModel {
   /** Telecamera sul cofano: appena davanti al parabrezza, [quota, z]. */
   eye: [number, number];
   update(c: CarState, x: number, y: number, z: number, yaw: number, pitch: number, dt: number, braking: boolean): void;
+  /** Mostra i danni alla carrozzeria. Si può chiamare a ogni urto. */
+  dent(damage: Damage): void;
   dispose(): void;
 }
 
@@ -114,7 +119,7 @@ const TINTED: { slot: Part; group: RegExp; material: string }[] = [
  * Monta un'auto dai pezzi generati con `tools/auto`. Le geometrie sono condivise, i materiali no.
  * `beams` è il numero di spot reali: ognuno pesa su tutti i materiali illuminati.
  */
-export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height = 0, clean = 1 }: Appearance, light: Light, beams: 0 | 1 | 2 = 0): CarModel {
+export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height = 0, clean = 1, damage = INTACT }: Appearance, light: Light, beams: 0 | 1 | 2 = 0): CarModel {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -150,17 +155,24 @@ export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height =
     const part = new THREE.Mesh(mesh.geometry, trophy?.paint ?? (lightened ? panels : materials[material]));
     part.scale.copy(mesh.scale);
     part.position.z = -info.centre;
+    part.userData['material'] = material;
     body.add(part);
   }
+  // I cerchi usano gli stessi nomi di materiale ma non si ammaccano.
+  const wheelMaterials = Object.fromEntries(rimPieces(design).map(({ material }) => [material, materials[material]!.clone()]));
+  const coated: [string, THREE.Material][] = [...Object.entries(materials).filter(([name]) => name !== 'tyre'), ...extra.map((m): [string, THREE.Material] => ['paint', m])];
+  const bodywork = buildBodywork(body, coated, hullOf(spec.id, piecesOf(spec.id), info.centre), info.centre);
   // Alone degli stop: un disco sfumato davanti a ogni gruppo ottico, più il riflesso sull'asfalto.
   const flare = new THREE.SpriteMaterial({ map: stopGlow(), color: '#ff2414', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false, opacity: FLARE[light] });
   const flares = new THREE.Group();
+  const halos: THREE.Sprite[] = [];
   for (const side of [1, -1]) {
     const [x, y, z] = tailLamp(spec.id);
     const halo = new THREE.Sprite(flare);
     halo.position.set(side * x, y, z - info.centre - 0.12);
     halo.scale.setScalar(1.15);
     flares.add(halo);
+    halos.push(halo);
   }
   const spill = new THREE.MeshBasicMaterial({ map: stopGlow(), color: '#ff2010', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, opacity: light === 'night' ? 0.4 : 0.1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const spillShape = new THREE.PlaneGeometry(3.4, 3.6).rotateX(-Math.PI / 2);
@@ -189,7 +201,7 @@ export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height =
   root.add(shadow);
 
   // --- Ruote e freni.
-  const rims = piecesOf('wheels').filter((p) => p.group === design);
+  const rims = rimPieces(design);
   const level = stage.brakes;
   const disc = new THREE.CylinderGeometry(1, 1, 0.03, 32).rotateZ(Math.PI / 2);
   const discMaterial = new THREE.MeshStandardMaterial({ color: level === 0 ? '#55575b' : '#8b8f95', roughness: 0.45, metalness: 0.6 });
@@ -218,7 +230,7 @@ export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height =
       rotor.scale.set(1, discR, discR);
       spin.add(new THREE.Mesh(tyre, materials['tyre']), rotor);
       for (const { material, mesh } of rims) {
-        const part = new THREE.Mesh(mesh.geometry, materials[material]);
+        const part = new THREE.Mesh(mesh.geometry, wheelMaterials[material]);
         part.scale.copy(mesh.scale).multiply(new THREE.Vector3(width, ri, ri));
         spin.add(part);
       }
@@ -241,9 +253,18 @@ export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height =
   root.rotation.order = 'YXZ';
   let roll = 0;
   const [eyeY = 1.2, eyeZ = 1] = info.eye;
+  const dent = (d: Damage): void => {
+    bodywork.set(d);
+    const [left, right] = [d.tailLeft >= SMASHED, d.tailRight >= SMASHED];
+    // Uno stop resta sempre: chi segue deve sapere che si frena.
+    halos[0]!.visible = !left || right;
+    halos[1]!.visible = !right || left;
+  };
+  dent(damage);
   return {
     root,
     eye: [eyeY, eyeZ + offset],
+    dent,
     update(c, x, y, z, yaw, pitch, dt, braking) {
       root.position.set(x, y, z);
       root.rotation.set(-pitch, yaw, 0);
@@ -253,12 +274,13 @@ export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height =
       body.rotation.x = clamp(-c.ax * 0.0045, -0.03, 0.03);
       for (const m of steering) m.rotation.y = clamp(c.steerAngle, -0.55, 0.55);
       for (const s of spins) s.group.rotation.x += (c.vx / s.radius) * dt;
+      bodywork.sway(c.vx, dt);
       flares.visible = puddle.visible = braking;
       if (braking) tail.color.setRGB(1, 0.3, 0.22);
       else tail.color.setRGB(TAIL[light], 0.01, 0.015);
     },
     dispose() {
-      for (const m of [...Object.values(materials), ...extra, discMaterial, caliperMaterial, shade, flare, spill]) m.dispose();
+      for (const m of [...Object.values(materials), ...Object.values(wheelMaterials), ...extra, discMaterial, caliperMaterial, shade, flare, spill]) m.dispose();
       for (const g of own) g.dispose();
       root.traverse((o) => {
         if (o instanceof THREE.SpotLight) o.dispose();
@@ -267,6 +289,8 @@ export function buildCarModel({ spec, look, tuning = STOCK, kit = null, height =
     },
   };
 }
+
+const rimPieces = (design: string): ReturnType<typeof piecesOf> => piecesOf('wheels').filter((p) => p.group === design);
 
 /** Luci di posizione, e forza dell'alone in frenata: la differenza si deve vedere al volo. */
 const TAIL: Record<Light, number> = { night: 0.34, day: 0.2, showroom: 0.5 };

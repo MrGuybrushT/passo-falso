@@ -3,8 +3,8 @@ import { CARS, CATEGORIES, carById } from '../src/game/catalog';
 import { hasKit } from '../src/render/kits';
 import { CLASSES, classOf, climbTime, toNextClass } from '../src/game/rating';
 import {
-  OtherVersion, activeCar, closeOpen, keepBest, passTime, spendRace, buyCar, buyLook, buyPart, canPatch, doJob, jobCost, locate, mount, newSave, nightStake, parseSave, patchCar, raceSpecOf,
-  resaleValue, sellCar, sellSpare, setKnob, setWear, settleClimb, settleDuel, settleHeat, settleRace, specOf, useSheet, type Save,
+  OtherVersion, activeCar, bodyCost, closeOpen, keepBest, passTime, spendRace, buyCar, buyLook, buyPart, canPatch, doJob, fixBody, jobCost, locate, mount, newSave, nightStake, parseSave, patchCar, raceSpecOf,
+  resaleValue, sellCar, sellSpare, setDamage, setKnob, setWear, settleClimb, settleDuel, settleHeat, settleRace, specOf, useSheet, type Save,
 } from '../src/game/save';
 import { CUPS, HEATS, cupById, refusal } from '../src/game/cups';
 import { RACES, TITLES, titleFor } from '../src/game/calendar';
@@ -15,13 +15,14 @@ import { CHAPTERS, RIVALS, nextRival, rivalById, rivalUnlocked, storyComplete } 
 import { TROPHIES } from '../src/game/trophies';
 import { FACTORY, PARTS, STOCK, tuned, turbineSize, turboBoost, uniform } from '../src/game/tuning';
 import { COLD, SHAKING, news, strain, type Condition } from '../src/game/faults';
+import { DENTED, HANGING, INTACT, SMASHED, ZONES, damageStep, overall, worst } from '../src/game/damage';
 import { greeting } from '../src/game/mechanic';
 import { FAULTS, FRESH, WARN, faultsOf, isBroken, stranded, wearStep, worn, type Wear } from '../src/game/wear';
-import { NO_INPUT, placeCar, placeholderCar } from '../src/sim/car';
+import { NO_INPUT, placeCar, placeholderCar, type CarState } from '../src/sim/car';
 import { botInput } from '../src/sim/bot';
 import { buildRacingLine } from '../src/sim/line';
 import { SIM_DT, createContext, createRace, stepRace } from '../src/sim/race';
-import { buildTrack } from '../src/sim/track';
+import { buildTrack, sampleTrack } from '../src/sim/track';
 import { TREMOLA } from '../src/sim/tremola';
 import { boostTarget } from '../src/ui/dash';
 import { litLamps } from '../src/ui/lamps';
@@ -721,7 +722,67 @@ describe('guasti', () => {
   });
 
   it('il Turbina parla di ciò che è rotto, e della turbina solo se c\'è', () => {
-    expect(new Set(FAULTS.map((f) => greeting({ ...FRESH, [f]: 0 }, true))).size).toBe(FAULTS.length);
-    expect(greeting({ ...FRESH, turbo: 0 }, false)).toBe(greeting(FRESH, false));
+    expect(new Set(FAULTS.map((f) => greeting({ ...FRESH, [f]: 0 }, true, INTACT))).size).toBe(FAULTS.length);
+    expect(greeting({ ...FRESH, turbo: 0 }, false, INTACT)).toBe(greeting(FRESH, false, INTACT));
+  });
+});
+
+describe('danni alla carrozzeria', () => {
+  const road = COURSES.tremola.track;
+  const spec = carById('falena');
+  const at = sampleTrack(road, 300);
+  const pose = (lateral: number, lean: number, impact: number) => ({ ...placeCar(road, 300, lateral), yaw: at.heading + lean, impact });
+  /** A filo del guardrail, dal lato e con l'inclinazione voluti. */
+  const railed = (side: 1 | -1, lean: number, impact: number) =>
+    pose(side * (road.halfWidth - spec.halfWidth * Math.cos(lean) - spec.halfLength * Math.abs(Math.sin(lean))) - Math.sin(lean) * (spec.bodyOffset ?? 0), lean, impact);
+
+  it('si ammacca dove si è picchiato, da una parte e dall\'altra', () => {
+    const hardest = (c: CarState) => { const d = damageStep(INTACT, spec, road, c, null); return ZONES.find((z) => d[z] === worst(d)); };
+    expect(hardest(railed(1, 0.5, 5))).toBe('noseLeft');
+    expect(hardest(railed(1, -0.5, 5))).toBe('tailLeft');
+    expect(hardest(railed(-1, -0.5, 5))).toBe('noseRight');
+    expect(hardest(railed(-1, 0, 5))).toBe('right');
+    const me = pose(0, 0, 5);
+    const ahead = { ...me, x: me.x + Math.sin(me.yaw) * 4, z: me.z + Math.cos(me.yaw) * 4 };
+    const [front, back] = [damageStep(INTACT, spec, road, me, ahead), damageStep(INTACT, spec, road, ahead, me)];
+    expect([front.nose, back.tail]).toEqual([worst(front), worst(back)]);
+  });
+
+  it('cresce con la forza: graffi, ammaccature, fari, paraurti', () => {
+    const after = (impact: number, times = 1) => { let d = INTACT; for (let i = 0; i < times; i++) d = damageStep(d, spec, road, railed(1, 0.5, impact), null); return worst(d); };
+    expect(damageStep(INTACT, spec, road, railed(1, 0.5, 0.5), null)).toBe(INTACT);
+    expect(after(1.6)).toBeGreaterThan(0);
+    // A forza di strusciate restano graffi.
+    expect(after(1.6, 200)).toBeLessThan(DENTED);
+    expect(after(4)).toBeGreaterThan(DENTED);
+    expect(after(6)).toBeGreaterThan(SMASHED);
+    expect(after(8)).toBeGreaterThan(HANGING);
+    expect(after(30, 5)).toBe(1);
+  });
+
+  it('restano nel salvataggio, si riparano pagando e non toccano guida, usura e classe', () => {
+    const s = newSave();
+    const hit = damageStep(INTACT, spec, road, railed(1, 0.5, 8), null);
+    const bent = setDamage(s, 1, hit);
+    expect(parseSave(JSON.parse(JSON.stringify(bent)))).toEqual(bent);
+    expect(raceSpecOf(activeCar(bent))).toEqual(raceSpecOf(activeCar(s)));
+    expect(activeCar(bent).wear).toEqual(FRESH);
+    const cost = bodyCost(activeCar(bent));
+    expect(cost).toBeGreaterThan(0);
+    // Anche da buttare costa meno di un treno di gomme e un tagliando insieme.
+    const wreck = setDamage(s, 1, Object.fromEntries(ZONES.map((z) => [z, 1])) as unknown as typeof INTACT);
+    expect(overall(activeCar(wreck).damage)).toBe(1);
+    expect(bodyCost(activeCar(wreck))).toBeLessThan(jobCost(activeCar(s), 'service') + jobCost(activeCar(s), 'tyres'));
+    const fixed = fixBody(bent, 1);
+    expect([activeCar(fixed).damage, s.money - fixed.money]).toEqual([INTACT, cost]);
+    expect(() => fixBody({ ...bent, money: 0 }, 1)).toThrow();
+  });
+
+  it('i salvataggi di prima si aprono, con la carrozzeria intatta', () => {
+    const old = JSON.parse(JSON.stringify(newSave()));
+    delete old.cars[0].damage;
+    expect(parseSave(old)).toEqual(newSave());
+    old.cars[0].damage = { nose: 3 };
+    expect(() => parseSave(old)).toThrow();
   });
 });

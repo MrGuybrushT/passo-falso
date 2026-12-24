@@ -1,3 +1,4 @@
+import { DENTED, HANGING, SMASHED, worst, type Damage } from './damage';
 import { WARN, faultsOf, type Fault, type Job, type Wear } from './wear';
 
 /** Il preparatore dell'officina. Capisce i motori, e le persone abbastanza da non fidarsi. */
@@ -19,13 +20,25 @@ const TIRED: readonly [keyof Wear, string][] = [
   ['clutch', 'La frizione puzza e so anche perché: freno a mano e gas insieme. Funziona, eh. Però poi paghi me.'],
   ['alignment', 'Va dritta solo se la guardi di sbieco. Il guardrail ti saluta e chiede se torni.'],
 ];
+/** La carrozzeria viene per ultima: è l'unica cosa che non lascia a piedi. */
+const BODY: readonly [number, string][] = [
+  [HANGING, 'Il paraurti lo tieni su con la fiducia. Se vuoi te lo rimonto, se no almeno legalo: in paese lo stanno collezionando.'],
+  [SMASHED, 'Un faro guarda te e l\'altro guarda il lago. Va forte uguale, ma i bambini si spaventano.'],
+  [DENTED, 'Bella ammaccatura. Il guardrail ha chiamato: vuole indietro la vernice.'],
+  [0, 'Due graffi. Con la polvere sopra non si vedono, che è il motivo per cui non la lavi.'],
+];
+export const BODY_DONE = 'Raddrizzata e verniciata. Adesso è dritta, tu cerca di fare lo stesso.';
+
 const FINE = 'Tutto a posto. Se non trovo niente da fare mi offendo, quindi almeno lavala.';
 
 /** Cosa dice vedendo l'auto: prima i morti, poi i moribondi. */
-export function greeting(wear: Wear, turbine: boolean): string {
+export function greeting(wear: Wear, turbine: boolean, damage: Damage): string {
   const dead = faultsOf(wear).find((k) => k !== 'turbo' || turbine);
   if (dead) return DEAD[dead];
-  return TIRED.find(([k]) => wear[k] < WARN[k] && (k !== 'turbo' || turbine))?.[1] ?? FINE;
+  const tired = TIRED.find(([k]) => wear[k] < WARN[k] && (k !== 'turbo' || turbine));
+  if (tired) return tired[1];
+  const hit = worst(damage);
+  return hit > 0 ? BODY.find(([from]) => hit >= from)![1] : FINE;
 }
 
 export const PATCH_OFFER = 'Soldi non ne hai e si vede. Te la rimetto in piedi gratis, con quello che trovo in fondo ai cassetti. Però ci lavoro fino a domani: le gare rimaste oggi te le scordi.';

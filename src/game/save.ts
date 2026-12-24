@@ -1,3 +1,4 @@
+import { INTACT, ZONES, bodyPrice, type Damage } from './damage';
 import { FIRST_DAY, RACES, nextMorning, turn, type Calendar } from './calendar';
 import { CARS, STARTER_CAR, carById } from './catalog';
 import { LOOK_OPTIONS, factoryLook, type Look } from './look';
@@ -38,6 +39,8 @@ export interface OwnedCar extends Sheet {
   /** Boss che ha ceduto l'auto col suo kit unico, o null. Il kit non si compra e non si smonta. */
   kit: string | null;
   wear: Wear;
+  /** Danni alla carrozzeria: solo estetica, restano finché non si ripara. */
+  damage: Damage;
 }
 
 /** Pezzo in magazzino. Quelli comprati vanno solo sul loro modello, i trofei ovunque. */
@@ -81,7 +84,7 @@ export interface Save {
 function makeCar(id: number, model: string, tuning: Tuning = STOCK, look: Look = factoryLook(model), kit: string | null = null): OwnedCar {
   return {
     id, model, tuning: { ...tuning }, settings: { ...FACTORY }, sheet: 0, sheets: Array.from({ length: SHEETS }, () => null),
-    look: { ...look }, styles: stylesOf(look), kit, wear: { ...FRESH },
+    look: { ...look }, styles: stylesOf(look), kit, wear: { ...FRESH }, damage: INTACT,
   };
 }
 
@@ -288,6 +291,14 @@ export function patchCar(s: Save, id: number): Save {
   return replaceCar({ ...s, calendar: nextMorning(s.calendar) }, { ...car, wear: patched(car.wear) });
 }
 
+export const setDamage = (s: Save, id: number, damage: Damage): Save => replaceCar(s, { ...carOf(s, id), damage });
+export const bodyCost = (c: OwnedCar): number => bodyPrice(carById(c.model).price, c.damage);
+
+export function fixBody(s: Save, id: number): Save {
+  const car = carOf(s, id);
+  return setDamage(pay(s, bodyCost(car)), id, INTACT);
+}
+
 export const setWear = (s: Save, id: number, wear: Wear): Save => replaceCar(s, { ...carOf(s, id), wear });
 
 export interface Outcome {
@@ -446,10 +457,18 @@ export function parseSave(raw: unknown): Save {
       if (typeof v !== 'number' || !(v >= 0 && v <= 1)) return fail('usura');
       state[k] = v;
     }
+    // Prima dei danni estetici la carrozzeria era sempre intatta.
+    const bumps = isRecord(c['damage']) ? c['damage'] : {};
+    const damage: Record<string, number> = { ...INTACT };
+    for (const zone of ZONES) {
+      const v = bumps[zone] ?? 0;
+      if (typeof v !== 'number' || !(v >= 0 && v <= 1)) return fail('carrozzeria');
+      damage[zone] = v;
+    }
     const boss = RIVALS.find((r) => r.boss && r.id === c['kit'] && r.car === model);
     return {
       id: c['id'], model, ...parseSheet(c), sheet, sheets: sheets.map((x: unknown) => (x === null ? null : parseSheet(x))),
-      look: style, styles: styles.filter((x): x is string => typeof x === 'string'), kit: boss ? kitOf(boss) : null, wear: state,
+      look: style, styles: styles.filter((x): x is string => typeof x === 'string'), kit: boss ? kitOf(boss) : null, wear: state, damage: damage as unknown as Damage,
     };
   });
   if (new Set(parsed.map((c) => c.id)).size !== parsed.length) return fail('auto duplicate');
