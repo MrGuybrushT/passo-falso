@@ -29,13 +29,26 @@ const TOUCH = 0.8;
 const blow = (impact: number): number => clamp((impact - TOUCH) / 7, 0, 1) ** 1.2;
 const ceiling = (impact: number): number => clamp((impact - TOUCH) / 4, 0, 1);
 
+/** Quanto sporge la fiancata verso il guardrail. */
+function reachOf(spec: CarSpec, track: Track, c: CarState): { rel: number; centre: number; extent: number } {
+  const rel = wrapAngle(c.yaw - sampleTrack(track, c.s).heading);
+  return {
+    rel,
+    centre: c.lateral + Math.sin(rel) * (spec.bodyOffset ?? 0),
+    extent: spec.halfWidth * Math.abs(Math.cos(rel)) + spec.halfLength * Math.abs(Math.sin(rel)),
+  };
+}
+
+/** Chi ha urtato è a filo della lamiera: ha preso il guardrail, non l'altra auto. */
+export function againstRail(spec: CarSpec, track: Track, c: CarState): boolean {
+  const { centre, extent } = reachOf(spec, track, c);
+  return Math.abs(centre) + extent > track.halfWidth - 0.05;
+}
+
 /** Dove si è toccato, sul rettangolo dell'auto: guardrail se la fiancata è a filo della lamiera, altrimenti l'altra auto. */
 function contact(spec: CarSpec, track: Track, c: CarState, other: CarState | null): readonly [number, number] {
-  const heading = sampleTrack(track, c.s).heading;
-  const rel = wrapAngle(c.yaw - heading);
-  const extent = spec.halfWidth * Math.abs(Math.cos(rel)) + spec.halfLength * Math.abs(Math.sin(rel));
-  const centre = c.lateral + Math.sin(rel) * (spec.bodyOffset ?? 0);
-  if (!other || Math.abs(centre) + extent > track.halfWidth - 0.05) {
+  if (!other || againstRail(spec, track, c)) {
+    const { rel, centre } = reachOf(spec, track, c);
     const side = Math.sign(centre) || 1;
     // Di piatto si striscia tutta la fiancata; appena storti tocca lo spigolo.
     const lean = Math.sin(rel) * side;

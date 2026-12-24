@@ -2,7 +2,7 @@ import './ui/style.css';
 import { EngineAudio } from './audio/engine';
 import { carById } from './game/catalog';
 import { COURSES } from './game/courses';
-import { INTACT, damageStep, type Damage } from './game/damage';
+import { INTACT, againstRail, damageStep, type Damage } from './game/damage';
 import { DRIFT_TARGETS, NO_DRIFT, driftStep, driftTotal, type DriftScore } from './game/drift';
 import { MEDALS } from './game/medals';
 import { isDay, opponentOf, placeOf, trackOf, type RaceEvent } from './game/events';
@@ -297,6 +297,13 @@ function bump(r: Race, [mine, his]: Bodies, { player, bot }: RaceState): Bodies 
   ];
 }
 
+/** Il rumore di un urto, uguale in gara e nel replay. */
+function clang(r: Race, player: CarState): void {
+  if (player.impact <= 0) return;
+  const rail = !hasRival(r.event) || againstRail(r.ctx.player, r.ctx.track, player);
+  audio.touch(player.impact, rail ? 'rail' : 'car', Math.hypot(player.vx, player.vy));
+}
+
 const NEXT_CAMERA: Record<CameraMode, CameraMode> = { roadside: 'chase', chase: 'bonnet', bonnet: 'roadside' };
 const caption = document.getElementById('replay')!;
 
@@ -343,7 +350,7 @@ function playback(dt: number): void {
   while (p.accumulator >= SIM_DT && p.at < commands.length) {
     p.accumulator -= SIM_DT;
     advanceReplay(p);
-    if (p.state.player.impact > 1.2) audio.hit(p.state.player.impact);
+    clang(p.race, p.state.player);
   }
   const cmd = commands[Math.max(0, p.at - 1)]!;
   audio.update(p.state.player, cmd.throttle, !p.state.result, { spool: 1, whistle: 0, dead: p.race.wear.turbo <= 0 });
@@ -404,10 +411,8 @@ function simulate(r: Race, seconds: number): void {
       if (text) r.notice = { text, at: r.state.time };
     }
     if (r.event.kind === 'drift' && !result) r.drift = driftStep(r.drift, r.ctx.track, player, r.state.time, SIM_DT);
-    if (player.impact > 1.2) {
-      audio.hit(player.impact);
-      view.addShake(player.impact * 0.04);
-    }
+    clang(r, player);
+    if (player.impact > 1.2) view.addShake(player.impact * 0.04);
     if (result && !r.present) r.present = settle(r, result);
   }
 }

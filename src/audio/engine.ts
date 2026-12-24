@@ -1,7 +1,7 @@
 import { boostTarget } from '../ui/dash';
 import type { CarState } from '../sim/car';
 import { clamp } from '../sim/math';
-import { RATE, engineLoop, failingTurbine, popoff, regimes } from './synth';
+import { RATE, crash, engineLoop, failingTurbine, popoff, regimes, scrape, type Obstacle } from './synth';
 import { voiceOf } from './voices';
 
 /** Lo stesso motore a un certo regime, in tiro e in rilascio. */
@@ -29,6 +29,12 @@ interface Playing {
 /** Sotto questa pressione, in bar, la valvola non ha niente da sfogare. */
 const POP_FROM = 0.25;
 
+/** Velocità d'urto, in m/s, da cui si sente un colpo oltre allo striscio. */
+const KNOCK_FROM = 0.6;
+
+/** Volume dello striscio a piena velocità. */
+const SCRAPE = 0.5;
+
 /** Motore, turbina, gomme e urti. I timbri sono calcolati in `synth.ts`, qui si mescolano (ADR 0010). */
 export class EngineAudio {
   private ctx: AudioContext | null = null;
@@ -52,6 +58,13 @@ export class EngineAudio {
   private failing!: AudioBufferSourceNode;
   private failingGain!: GainNode;
   private pops: (AudioBuffer | null)[] = [];
+
+  private crashes!: Record<Obstacle, AudioBuffer[]>;
+  private hitAt = -1;
+  private hitStrength = 0;
+  private scraper!: AudioBufferSourceNode;
+  private scraping!: GainNode;
+  private scrapeUntil = 0;
 
   /** Va chiamato da un gesto dell'utente: i browser bloccano l'audio automatico. */
   start(): void {
@@ -82,6 +95,12 @@ export class EngineAudio {
     this.failing = this.loop(this.buffer(failingTurbine()));
     this.failing.connect(this.failingGain);
     this.pops = [null, ...[1, 2, 3].map((stage) => this.buffer(popoff(stage)))];
+
+    const takes = (against: Obstacle): AudioBuffer[] => [1, 2, 3].map((seed) => this.buffer(crash(against, seed)));
+    this.crashes = { rail: takes('rail'), car: takes('car') };
+    this.scraping = this.gain(0, this.master);
+    this.scraper = this.loop(this.buffer(scrape()));
+    this.scraper.connect(this.scraping);
   }
 
   /** Monta il motore di un'auto e la sua turbina: 0 aspirato, poi uno stadio per misura. */
@@ -134,6 +153,7 @@ export class EngineAudio {
     this.updateEngine(rpm, gas, t);
     this.updateTurbine(rpm, gas, active, turbine, t, dt);
     this.tyres.gain.setTargetAtTime(clamp(c.slide, 0, 1) * 0.8, t, 0.05);
+    if (t > this.scrapeUntil) this.scraping.gain.setTargetAtTime(0, t, 0.05);
   }
 
   private updateEngine(rpm: number, gas: number, t: number): void {
@@ -190,15 +210,27 @@ export class EngineAudio {
     if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
   }
 
-  hit(strength: number): void {
-    if (!this.ctx) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noise;
-    const g = this.gain(0, this.master);
-    g.gain.setValueAtTime(clamp(strength / 6, 0.1, 1), this.ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
-    src.connect(this.filter('lowpass', 520, 1)).connect(g);
-    src.start(0, Math.random() * 0.5, 0.32);
+  /** Un contatto, da chiamare a ogni passo in cui c'è: `strength` è la velocità d'urto in m/s, `speed` quella dell'auto. */
+  touch(strength: number, against: Obstacle, speed: number): void {
+    if (!this.ctx || strength <= 0) return;
+    const t = this.ctx.currentTime;
+    if (against === 'rail') {
+      this.scrapeUntil = t + 0.12;
+      this.scraping.gain.setTargetAtTime(SCRAPE * clamp(speed / 22, 0, 1), t, 0.02);
+      this.scraper.playbackRate.setTargetAtTime(0.75 + 0.4 * clamp(speed / 40, 0, 1), t, 0.05);
+    }
+    // Un urto dura più passi: conta come nuovo solo dopo un attimo, o se è ben più forte.
+    if (strength < KNOCK_FROM || (t < this.hitAt + 0.16 && strength < this.hitStrength * 1.5)) return;
+    this.hitAt = t;
+    this.hitStrength = strength;
+    const force = clamp((strength - KNOCK_FROM) / 5, 0, 1);
+    const takes = this.crashes[against];
+    const source = this.ctx.createBufferSource();
+    source.buffer = takes[Math.floor(Math.random() * takes.length)]!;
+    // Le botte forti sono più gravi e più ricche di acuti.
+    source.playbackRate.value = 1.12 - 0.2 * force + 0.08 * Math.random();
+    source.connect(this.filter('lowpass', 1400 + 9000 * force, 0.7)).connect(this.gain(0.3 + 0.7 * Math.sqrt(force), this.master));
+    source.start();
   }
 
   private gain(value: number, to: AudioNode): GainNode {
