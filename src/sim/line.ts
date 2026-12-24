@@ -20,6 +20,8 @@ export const TURN_IN = 6;
 /** Aderenza laterale utile in derapata rispetto alle gomme, e quanta frenata in più regge chi attacca. */
 const DRIFT_GRIP = 1.31;
 const LATE_BRAKING = 1.24;
+/** Sotto questa velocità, in m/s, un cambio di direzione non scompone nessuno. */
+const SWING_FLOOR = 15;
 /** Metri dalla fine del tornante in cui si comincia a riaprire. */
 const OPENING = 15;
 
@@ -64,12 +66,16 @@ function minimumCurvaturePath(track: Track, halfWidth: number): Path {
   return path;
 }
 
-/** Traiettoria e profilo di velocità per un'auto. `stopping` è la quota di aderenza che i freni sanno usare. */
-export function buildRacingLine(track: Track, spec: CarSpec, stopping = 1): RacingLine {
+/**
+ * Traiettoria e profilo di velocità per un'auto. `stopping` è la quota di aderenza che i freni sanno usare,
+ * `agility` la rapidità massima con cui può cambiare l'accelerazione laterale, in m/s³.
+ */
+export function buildRacingLine(track: Track, spec: CarSpec, stopping = 1, agility = Infinity): RacingLine {
   const n = track.count;
   const { offset, px, pz } = minimumCurvaturePath(track, spec.halfWidth);
 
   const speed = new Float64Array(n).fill(70);
+  const bend = new Float64Array(n);
   const w = 3;
   for (let i = w; i < n - w; i++) {
     const ax = px[i]! - px[i - w]!;
@@ -78,9 +84,15 @@ export function buildRacingLine(track: Track, spec: CarSpec, stopping = 1): Raci
     const bz = pz[i + w]! - pz[i]!;
     const la = Math.hypot(ax, az);
     const lb = Math.hypot(bx, bz);
-    const k = Math.abs(Math.asin(clamp((ax * bz - az * bx) / (la * lb), -1, 1))) / (0.5 * (la + lb));
+    bend[i] = Math.asin(clamp((ax * bz - az * bx) / (la * lb), -1, 1)) / (0.5 * (la + lb));
+    const k = Math.abs(bend[i]!);
     const mu = spec.grip * SURFACE_GRIP[track.surface[i]!];
     speed[i] = Math.min(70, Math.sqrt((mu * G) / Math.max(k, 1e-4)));
+  }
+  // Fra due curve veloci e opposte non conta solo l'aderenza: serve il tempo di spostare il peso da un lato all'altro.
+  for (let i = 2 * w; i < n - 2 * w; i++) {
+    const swing = Math.abs(bend[i + w]! - bend[i - w]!) / (2 * w * track.ds);
+    speed[i] = Math.min(speed[i]!, Math.max(SWING_FLOOR, Math.cbrt(agility / Math.max(swing, 1e-6))));
   }
   const attack = Float64Array.from(speed);
   const wide = Float64Array.from(offset);
@@ -97,6 +109,10 @@ export function buildRacingLine(track: Track, spec: CarSpec, stopping = 1): Raci
   }
   return { offset, speed: braked(track, spec, speed, stopping), attack: { offset: wide, speed: braked(track, spec, attack, stopping * LATE_BRAKING) } };
 }
+
+/** La linea di chi corre: su una strada rilevata tiene conto anche dei cambi di direzione. */
+export const pilotLine = (track: Track, spec: CarSpec): RacingLine =>
+  buildRacingLine(track, spec, 1, track.agility && track.agility * spec.grip ** 2);
 
 /** Propaga all'indietro le frenate: a ogni punto si arriva alla velocità che permette di fare il successivo. */
 function braked(track: Track, spec: CarSpec, corner: Float64Array, stopping: number): Float64Array {

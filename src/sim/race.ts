@@ -2,7 +2,7 @@ import { NO_INPUT, placeCar, stepCar, type CarInput, type CarSpec, type CarState
 import { botInput, type BotProfile } from './bot';
 import { fade, heatStep, isDescent } from './brakes';
 import { resolveCars, resolveRail } from './collision';
-import { buildRacingLine, type RacingLine } from './line';
+import { pilotLine, type RacingLine } from './line';
 import { clamp } from './math';
 import { cornerAt, type Track } from './track';
 
@@ -43,7 +43,7 @@ export interface RaceState {
 }
 
 export function createContext(track: Track, player: CarSpec, bot: CarSpec, profile: BotProfile, rule: Rule = 'energy'): RaceContext {
-  return { track, player, bot, profile, rule, descent: isDescent(track), botLine: buildRacingLine(track, bot) };
+  return { track, player, bot, profile, rule, descent: isDescent(track), botLine: pilotLine(track, bot) };
 }
 
 export function createRace(ctx: RaceContext): RaceState {

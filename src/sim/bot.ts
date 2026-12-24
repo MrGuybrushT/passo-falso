@@ -114,7 +114,8 @@ export function gripInput(
 /** Finito di muso contro il guardrail: manovra come farebbe chiunque, retromarcia e via. */
 function unstick(track: Track, me: CarState): CarInput | null {
   const rel = wrapAngle(me.yaw - sampleTrack(track, me.s).heading);
-  if (Math.abs(rel) < 0.7 || me.vx > 1.5) return null;
+  // Da quasi fermo basta poco: col muso appoggiato di sbieco il gas serve solo a lucidare la lamiera.
+  if (Math.abs(rel) < (Math.abs(me.vx) < 1 ? 0.35 : 0.7) || me.vx > 1.5) return null;
   // Metri di strada già usati nella direzione del muso.
   const ahead = me.lateral * Math.sign(Math.sin(rel));
   const reversing = me.vx < -0.2 ? ahead > -2.2 : ahead > 0;

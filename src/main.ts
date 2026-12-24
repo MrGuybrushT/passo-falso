@@ -21,7 +21,7 @@ import { Showroom } from './render/showroom';
 import { View, type CameraMode } from './render/view';
 import { botInput, type BotProfile } from './sim/bot';
 import { NO_INPUT, type CarInput, type CarState } from './sim/car';
-import { buildRacingLine } from './sim/line';
+import { isHairpin, pilotLine } from './sim/line';
 import { LEAD, SIM_DT, createContext, createRace, stepRace, stepSolo, type RaceContext, type RaceState } from './sim/race';
 import { DYNO, installDyno } from './dyno';
 import { tremble } from './ui/lamps';
@@ -122,7 +122,7 @@ const controls = new Controls((action) => {
 });
 
 /** Il giro di prova finisce poco dopo il secondo tornante. */
-const TEST_END = track.corners[1]!.to + 45;
+const TEST_END = track.corners.filter(isHairpin)[1]!.to + 45;
 let lastTest: { car: number; time: number } | null = null;
 
 const appearanceOf = (car: OwnedCar): Appearance => ({
@@ -508,7 +508,7 @@ if (import.meta.env.DEV) {
       advance: (seconds: number, driver: BotProfile) => {
         const r = race;
         if (!r) return;
-        const line = buildRacingLine(r.ctx.track, r.ctx.player);
+        const line = pilotLine(r.ctx.track, r.ctx.player);
         for (let t = 0; t < seconds; t += SIM_DT) {
           input = botInput(r.ctx.player, r.ctx.track, line, driver, r.state.player, r.state.bot);
           simulate(r, SIM_DT);

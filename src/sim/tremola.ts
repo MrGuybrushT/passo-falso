@@ -1,30 +1,27 @@
-import type { TrackDef } from './track';
+import survey from '../data/passi/tremola.json';
+import { TRACK_STEP, type SurveyDef } from './track';
 
 /**
- * Tracciato ispirato alla Tremola: 24 tornanti, circa 4 km, circa 300 m di dislivello.
- * La planimetria è provvisoria e disegnata a mano, non deriva ancora da OpenStreetMap.
- * I tornanti sono numerati in attesa dei nomi reali.
- *
- * [raggio, angolo, lunghezza del tratto precedente, piega a S]
+ * La Tremola vera: asse e quote di swisstopo, addolciti da `tools/passi` quanto basta per una carreggiata da gara.
+ * I tornanti sono numerati dal basso, come i cartelli del gioco. Il pavé non è nei dati: il tratto è scelto da noi.
  */
-const SHAPE: [number, number, number, number][] = [
-  [17, 158, 190, 14], [15, 162, 150, 0], [14, 160, 118, 0], [16, 158, 160, 12],
-  [13, 164, 128, 0], [13, 160, 104, 0], [15, 160, 142, -12], [13, 162, 120, 0],
-  [12, 160, 92, 0], [14, 160, 112, 0], [13, 162, 136, 12], [12, 160, 98, 0],
-  [13, 160, 86, 0], [15, 160, 150, -12], [13, 162, 124, 0], [12, 160, 94, 0],
-  [13, 160, 108, 0], [14, 162, 146, 12], [13, 160, 116, 0], [12, 162, 90, 0],
-  [15, 158, 128, 0], [14, 160, 156, -14], [16, 162, 132, 0], [18, 150, 170, 14],
-];
+const COBBLE: [number, number] = [8, 19];
 
-export const TREMOLA: TrackDef = {
+const counts = { Tornante: 0, Curva: 0 };
+const corners: SurveyDef['corners'] = survey.curve.map((c) => {
+  const kind = c.angolo >= 100 ? 'Tornante' : 'Curva';
+  return { name: `${kind} ${++counts[kind]}`, from: c.da, to: c.a, dir: c.verso > 0 ? 1 : -1, radius: c.raggio, angleDeg: c.angolo };
+});
+const hairpin = (n: number): SurveyDef['corners'][number] => corners.find((c) => c.name === `Tornante ${n}`)!;
+
+export const TREMOLA: SurveyDef = {
   name: 'Tremola',
   halfWidth: 4.5,
-  startHeadingDeg: -80,
-  grade: 0.077,
-  corners: SHAPE.map(([radius, angleDeg, approach, kinkDeg], i) => ({
-    name: `Tornante ${i + 1}`, radius, angleDeg, approach, kinkDeg,
-  })),
-  exit: 260,
+  startHeading: survey.direzione,
+  curvature: survey.curvatura,
+  grade: survey.pendenza,
+  corners,
   runout: 110,
-  cobbleCorners: [7, 18],
+  agility: 8,
+  cobble: [hairpin(COBBLE[0]).from * TRACK_STEP - 50, hairpin(COBBLE[1]).to * TRACK_STEP + 30],
 };

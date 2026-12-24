@@ -27,8 +27,23 @@ export interface TrackDef {
   /** Lunghezza dopo l'ultimo tornante, spazio di frenata compreso. */
   exit: number;
   runout: number;
-  /** Tratto in pavé, espresso come indici di tornante (inclusi). */
-  cobbleCorners?: [number, number];
+}
+
+/** Una strada rilevata: curvatura e pendenza ogni `TRACK_STEP` metri, generate da `tools/passi`. */
+export interface SurveyDef {
+  name: string;
+  halfWidth: number;
+  /** Direzione di partenza in radianti. */
+  startHeading: number;
+  curvature: readonly number[];
+  grade: readonly number[];
+  /** Curve come indici dei campioni, da `from` a `to` escluso. */
+  corners: readonly { name: string; from: number; to: number; dir: 1 | -1; radius: number; angleDeg: number }[];
+  runout: number;
+  /** Quanto in fretta un avversario cambia direzione nel veloce, in m/s³ e a parità di gomme: una strada vera non ha rettilinei perfetti. */
+  agility: number;
+  /** Tratto in pavé, in metri. */
+  cobble?: [number, number];
 }
 
 export interface Corner {
@@ -58,12 +73,56 @@ export interface Track {
   grade: Float64Array;
   surface: Surface[];
   corners: Corner[];
+  /** Limite ai cambi di direzione degli avversari, vedi `SurveyDef`. Senza, conta solo l'aderenza. */
+  agility?: number;
 }
 
 export const TRACK_STEP = 2;
 const START_S = 24;
 
-export function buildTrack(def: TrackDef): Track {
+export function buildTrack(def: TrackDef | SurveyDef): Track {
+  return 'curvature' in def ? surveyed(def) : drawn(def);
+}
+
+/** Planimetria, quote e direzione si ricavano da curvatura e pendenza, sempre con lo stesso passo. */
+function integrate(curvature: Float64Array, grade: Float64Array, startHeading: number): Pick<Track, 'x' | 'y' | 'z' | 'heading'> {
+  const ds = TRACK_STEP;
+  const count = curvature.length;
+  const x = new Float64Array(count);
+  const y = new Float64Array(count);
+  const z = new Float64Array(count);
+  const heading = new Float64Array(count);
+  heading[0] = startHeading;
+  for (let i = 1; i < count; i++) {
+    const kMid = 0.5 * (curvature[i - 1]! + curvature[i]!);
+    heading[i] = heading[i - 1]! + kMid * ds;
+    const h = 0.5 * (heading[i - 1]! + heading[i]!);
+    x[i] = x[i - 1]! + Math.sin(h) * ds;
+    z[i] = z[i - 1]! + Math.cos(h) * ds;
+    y[i] = y[i - 1]! + 0.5 * (grade[i - 1]! + grade[i]!) * ds;
+  }
+  return { x, y, z, heading };
+}
+
+const paved = (count: number, [from, to]: [number, number]): Surface[] =>
+  Array.from({ length: count }, (_, i) => (i * TRACK_STEP >= from && i * TRACK_STEP <= to ? 'cobble' : 'asphalt'));
+
+function surveyed(def: SurveyDef): Track {
+  const ds = TRACK_STEP;
+  const curvature = Float64Array.from(def.curvature);
+  const grade = Float64Array.from(def.grade);
+  const count = curvature.length;
+  const length = (count - 1) * ds;
+  return {
+    name: def.name, halfWidth: def.halfWidth, ds, count, length, agility: def.agility,
+    startS: START_S, finishS: length - def.runout,
+    ...integrate(curvature, grade, def.startHeading), curvature, grade,
+    surface: paved(count, def.cobble ?? [Infinity, -Infinity]),
+    corners: def.corners.map((c) => ({ ...c, from: c.from * ds, apex: ((c.from + c.to) / 2) * ds, to: c.to * ds })),
+  };
+}
+
+function drawn(def: TrackDef): Track {
   const ds = TRACK_STEP;
   const raw: number[] = [];
   const spans: { from: number; to: number; dir: 1 | -1; def: CornerDef }[] = [];
@@ -107,24 +166,8 @@ export function buildTrack(def: TrackDef): Track {
     curvature[i] = sum / (2 * w + 1);
   }
 
-  const x = new Float64Array(count);
-  const y = new Float64Array(count);
-  const z = new Float64Array(count);
-  const heading = new Float64Array(count);
-  const grade = new Float64Array(count);
-  heading[0] = (def.startHeadingDeg * Math.PI) / 180;
-  for (let i = 0; i < count; i++) {
-    // I tornanti sono più piatti dei rettilinei, come su una strada vera.
-    const flat = clamp(Math.abs(curvature[i]!) / 0.07, 0, 1);
-    grade[i] = def.grade * lerp(1.15, 0.45, flat);
-    if (i === 0) continue;
-    const kMid = 0.5 * (curvature[i - 1]! + curvature[i]!);
-    heading[i] = heading[i - 1]! + kMid * ds;
-    const h = 0.5 * (heading[i - 1]! + heading[i]!);
-    x[i] = x[i - 1]! + Math.sin(h) * ds;
-    z[i] = z[i - 1]! + Math.cos(h) * ds;
-    y[i] = y[i - 1]! + 0.5 * (grade[i - 1]! + grade[i]!) * ds;
-  }
+  // I tornanti sono più piatti dei rettilinei, come su una strada vera.
+  const grade = curvature.map((k) => def.grade * lerp(1.15, 0.45, clamp(Math.abs(k) / 0.07, 0, 1)));
 
   const corners: Corner[] = spans.map((s) => ({
     name: s.def.name,
@@ -136,17 +179,12 @@ export function buildTrack(def: TrackDef): Track {
     angleDeg: s.def.angleDeg,
   }));
 
-  const [cobbleFrom, cobbleTo] = def.cobbleCorners
-    ? [corners[def.cobbleCorners[0]]!.from - 50, corners[def.cobbleCorners[1]]!.to + 30] : [Infinity, -Infinity];
-  const surface: Surface[] = Array.from({ length: count }, (_, i) =>
-    i * ds >= cobbleFrom && i * ds <= cobbleTo ? 'cobble' : 'asphalt',
-  );
-
   const length = (count - 1) * ds;
   return {
     name: def.name, halfWidth: def.halfWidth, ds, count, length,
     startS: START_S, finishS: length - def.runout,
-    x, y, z, heading, curvature, grade, surface, corners,
+    ...integrate(curvature, grade, (def.startHeadingDeg * Math.PI) / 180), curvature, grade,
+    surface: paved(count, [Infinity, -Infinity]), corners,
   };
 }
 

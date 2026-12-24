@@ -20,10 +20,11 @@ import { greeting } from '../src/game/mechanic';
 import { FAULTS, FRESH, WARN, faultsOf, isBroken, stranded, wearStep, worn, type Wear } from '../src/game/wear';
 import { NO_INPUT, placeCar, placeholderCar, type CarState } from '../src/sim/car';
 import { botInput } from '../src/sim/bot';
-import { buildRacingLine } from '../src/sim/line';
+import { pilotLine } from '../src/sim/line';
 import { SIM_DT, createContext, createRace, stepRace } from '../src/sim/race';
 import { buildTrack, sampleTrack } from '../src/sim/track';
 import { TREMOLA } from '../src/sim/tremola';
+import { BENCH_ROAD } from './strada-campione';
 import { boostTarget } from '../src/ui/dash';
 import { litLamps } from '../src/ui/lamps';
 
@@ -599,7 +600,7 @@ describe('difficoltà', () => {
   it('un ottimo pilota con l\'auto di partenza vince in classe E e perde in classe B', () => {
     const road = COURSES.tremola.short;
     const mine = tuned(carById('falena'), STOCK);
-    const line = buildRacingLine(road, mine);
+    const line = pilotLine(road, mine);
     const wins = (id: string): number => dayClass(id).field.filter((o) => {
       const c = createContext(road, mine, tuned(carById(o.car), o.tuning), o, 'sprint');
       let s = createRace(c);
@@ -615,7 +616,7 @@ describe('sorpassi', () => {
   it('un avversario più veloce passa, anche se chi sta davanti non si sposta', () => {
     const road = COURSES.tremola.short;
     const mine = tuned(carById('falena'), STOCK);
-    const line = buildRacingLine(road, mine);
+    const line = pilotLine(road, mine);
     for (const o of dayClass('B').field) {
       const c = createContext(road, mine, tuned(carById(o.car), o.tuning), o, 'sprint');
       const grid = createRace(c);
@@ -651,13 +652,12 @@ describe('spie e stop', () => {
 
 describe('guasti', () => {
   const spec = tuned(carById('tarantola'), uniform(3));
-  const road = buildTrack(TREMOLA);
   /** Una salita intera col pilota che guida di traverso, con guasti e consumi come in gara. */
-  const climb = (start: Partial<Wear>, abuse: Partial<typeof NO_INPUT> = {}, seconds = 400): { wear: Wear; condition: Condition; said: string[]; time: number; hottest: number } => {
+  const climb = (start: Partial<Wear>, abuse: Partial<typeof NO_INPUT> = {}, seconds = 400, road = BENCH_ROAD): { wear: Wear; condition: Condition; said: string[]; time: number; hottest: number } => {
     let wear: Wear = { ...FRESH, ...start };
     let condition: Condition = COLD;
     const c = createContext(road, worn(spec, wear), spec, { pace: 0, mistakeRate: 0, seed: 1 }, 'sprint');
-    const line = buildRacingLine(road, c.player);
+    const line = pilotLine(road, c.player);
     let s = createRace(c);
     const said: string[] = [];
     let hottest = 0;
@@ -676,7 +676,7 @@ describe('guasti', () => {
   };
 
   it('un\'auto curata riceve esattamente i comandi del pilota', () => {
-    const c = { ...placeCar(road, 200, 0), vx: 25, rpm: 6000 };
+    const c = { ...placeCar(BENCH_ROAD, 200, 0), vx: 25, rpm: 6000 };
     const edge = { ...WARN, clean: 0 } as Wear;
     for (const wear of [{ ...FRESH }, edge]) for (const boost of [1, 1.3]) {
       const input = { ...NO_INPUT, throttle: 1, steer: 0.3 };
@@ -688,9 +688,11 @@ describe('guasti', () => {
 
   it('chi parte senza spie accese non si rompe mai per strada', () => {
     const limit = Object.fromEntries(Object.entries(WARN).map(([k, v]) => [k, Math.min(1, v + 0.001)])) as Wear;
-    const end = climb(limit);
-    expect(faultsOf(end.wear)).toEqual([]);
-    expect(stranded(end.wear)).toBeNull();
+    for (const road of [BENCH_ROAD, buildTrack(TREMOLA)]) {
+      const end = climb(limit, {}, 400, road);
+      expect(faultsOf(end.wear)).toEqual([]);
+      expect(stranded(end.wear)).toBeNull();
+    }
   }, 60000);
 
   it('ogni guasto arriva dopo il suo avviso, e a parità di guida arriva uguale', () => {

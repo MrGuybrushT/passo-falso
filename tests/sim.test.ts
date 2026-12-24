@@ -8,8 +8,10 @@ import { COUNTDOWN, SIM_DT, createContext, createRace, drainRate, impactDamage, 
 import { buildTrack, projectOnTrack, reverseTrack, sampleTrack } from '../src/sim/track';
 import { fade } from '../src/sim/brakes';
 import { STOCK, tuned } from '../src/game/tuning';
+import survey from '../src/data/passi/tremola.json';
 import { TREMOLA } from '../src/sim/tremola';
 import { driveHairpin } from './drift';
+import { BENCH_ROAD } from './strada-campione';
 
 const spec = carById('falena');
 const track = buildTrack(TREMOLA);
@@ -18,7 +20,7 @@ const input = (p: Partial<CarInput>): CarInput => ({ ...NO_INPUT, ...p });
 
 describe('tracciato', () => {
   it('ha le misure dichiarate', () => {
-    expect(track.corners).toHaveLength(24);
+    expect(track.corners.filter((c) => c.angleDeg >= 100)).toHaveLength(24);
     expect(track.length).toBeGreaterThan(3800);
     expect(track.length).toBeLessThan(4700);
     expect(track.y[track.count - 1]!).toBeGreaterThan(270);
@@ -33,6 +35,18 @@ describe('tracciato', () => {
       }
     }
     expect(min).toBeGreaterThan(2 * track.halfWidth + 6);
+  });
+
+  it('non chiude mai più di quanto le auto sappiano girare, e non ha rampe da funicolare', () => {
+    expect(Math.max(...track.curvature.map(Math.abs))).toBeLessThan(1 / 12.5);
+    expect(Math.max(...track.grade)).toBeLessThan(0.12);
+    expect(Math.min(...track.grade)).toBeGreaterThan(0);
+  });
+
+  it('arriva dove arriva la strada vera, a meno di quindici metri', () => {
+    // Metri dalla partenza: est verso +x, sud verso +z.
+    const last = track.count - 1;
+    expect(Math.hypot(track.x[last]! - track.x[0]! - survey.arrivo[0]!, track.z[last]! - track.z[0]! - survey.arrivo[1]!)).toBeLessThan(15);
   });
 
   it('proietta un punto noto con segno positivo a sinistra', () => {
@@ -71,9 +85,11 @@ describe('discesa', () => {
       }
       return top;
     };
-    expect(peak(track, 0)).toBe(0);
-    expect(peak(down, 0)).toBeGreaterThan(1);
-    expect(peak(down, 3)).toBeLessThan(1);
+    // Misurato sulla strada campione: quanto scaldano dipende dalla strada, che cambia, e qui si prova il freno.
+    const steep = reverseTrack(BENCH_ROAD, 'giù', 110);
+    expect(peak(BENCH_ROAD, 0)).toBe(0);
+    expect(peak(steep, 0)).toBeGreaterThan(1);
+    expect(peak(steep, 3)).toBeLessThan(1);
     expect(fade(1)).toBe(1);
     expect(fade(9)).toBeGreaterThan(0.3);
   });
@@ -218,6 +234,8 @@ describe('gara intera', () => {
 });
 
 describe('guida di riferimento', () => {
+  const track = BENCH_ROAD;
+  const line = buildRacingLine(track, spec);
   // Valori del prototipo approvato: in aderenza la Falena di serie non deve cambiare carattere.
   it.each([
     [{ pace: 0.76, mistakeRate: 0.2, seed: 11 }, [1195.784614, -1.532285, 25.990902], [3231.135473, 0.061859, 13.789188]],
@@ -226,7 +244,7 @@ describe('guida di riferimento', () => {
     const ghost = { ...placeCar(track, 0, 0), s: -1000 };
     let c = placeCar(track, track.startS, 0);
     for (let i = 1; i <= 24000; i++) {
-      c = resolveRail(spec, track, stepCar(spec, track, c, gripInput(spec, track, ctx.botLine, pilot, c, ghost), SIM_DT));
+      c = resolveRail(spec, track, stepCar(spec, track, c, gripInput(spec, track, line, pilot, c, ghost), SIM_DT));
       const want = i === 8000 ? early : i === 24000 ? late : null;
       if (want) [c.s, c.lateral, c.vx].forEach((v, k) => expect(v).toBeCloseTo(want[k]!, 4));
     }
@@ -234,6 +252,8 @@ describe('guida di riferimento', () => {
 });
 
 describe('tornanti di traverso, da tastiera', () => {
+  // Prova l'auto, non la strada: sulla Tremola vera molti tornanti sono attaccati e non c'è spazio per impostarli uno alla volta.
+  const track = BENCH_ROAD;
   it.each(CARS.map((c) => [c.name, c] as const))('%s chiude i tornanti a 50-60 km/h senza toccare', (_, car) => {
     let clean = 0;
     let runs = 0;

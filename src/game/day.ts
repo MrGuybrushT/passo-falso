@@ -15,7 +15,10 @@ export interface Opponent extends BotProfile {
 export interface DayClass {
   id: ClassId;
   prize: number;
-  /** Tempi da battere nella cronoscalata, in secondi: oro, argento, bronzo. */
+  /**
+   * Tempi da battere nella cronoscalata, in secondi: oro, argento, bronzo.
+   * Quelli della Tremola sono provvisori: spostati quanto i tempi degli avversari sul tracciato vero, in attesa di una prova al volante.
+   */
   targets: Record<CourseId, readonly [number, number, number]>;
   field: readonly Opponent[];
 }
@@ -27,7 +30,7 @@ export function opponent(name: string, car: string, level: number, pace: number,
 /** Dalla più lenta alla più veloce. Ogni auto in griglia appartiene davvero alla sua classe: lo verifica un test. */
 export const DAY: readonly DayClass[] = [
   {
-    id: 'E', prize: 500, targets: { tremola: [110, 112, 119], 'tremola-giu': [111, 113, 121],
+    id: 'E', prize: 500, targets: { tremola: [113.5, 115.5, 122.5], 'tremola-giu': [119, 121, 129],
       lucomagno: [100, 103, 112], 'lucomagno-giu': [104, 107, 115] },
     field: [
       opponent('Il Fungaiolo', 'zanzara', 1, 0.9, 'green', 101), opponent('La Suocera', 'falena', 0, 0.91, 'silver', 102),
@@ -35,7 +38,7 @@ export const DAY: readonly DayClass[] = [
     ],
   },
   {
-    id: 'D', prize: 800, targets: { tremola: [105, 107.5, 115], 'tremola-giu': [107, 109.5, 117],
+    id: 'D', prize: 800, targets: { tremola: [106.5, 109, 116.5], 'tremola-giu': [113.5, 116, 123.5],
       lucomagno: [96, 98.5, 107], 'lucomagno-giu': [99, 101.5, 110] },
     field: [
       opponent('Il Casaro', 'grillo', 2, 0.945, 'yellow', 104), opponent('La Guida alpina', 'falena', 1, 0.95, 'red', 105),
@@ -43,7 +46,7 @@ export const DAY: readonly DayClass[] = [
     ],
   },
   {
-    id: 'C', prize: 1300, targets: { tremola: [103, 105, 112], 'tremola-giu': [105, 107.5, 115],
+    id: 'C', prize: 1300, targets: { tremola: [106, 108, 115], 'tremola-giu': [112, 114.5, 122],
       lucomagno: [94, 96.5, 103], 'lucomagno-giu': [97, 99.5, 107] },
     field: [
       opponent('Il Papà col portabici', 'vedova', 1, 0.9, 'blue', 108), opponent('La Violoncellista', 'libellula', 2, 0.925, 'purple', 109),
@@ -51,15 +54,15 @@ export const DAY: readonly DayClass[] = [
     ],
   },
   {
-    id: 'B', prize: 2000, targets: { tremola: [99.5, 101.5, 109], 'tremola-giu': [104.5, 107, 113],
+    id: 'B', prize: 2000, targets: { tremola: [103, 105, 112.5], 'tremola-giu': [113, 115.5, 121.5],
       lucomagno: [93, 95.5, 101], 'lucomagno-giu': [96, 98.5, 105] },
     field: [
-      opponent('Il Dentista', 'gufo', 0, 0.95, 'silver', 111), opponent('La Fotografa', 'vedova', 3, 0.93, 'yellow', 112),
+      opponent('Il Dentista', 'gufo', 1, 0.95, 'silver', 111), opponent('La Fotografa', 'vedova', 3, 0.93, 'yellow', 112),
       opponent('Il Pastore', 'tarantola', 0, 0.92, 'silver', 113),
     ],
   },
   {
-    id: 'A', prize: 3100, targets: { tremola: [93, 96, 104], 'tremola-giu': [98.5, 102, 110],
+    id: 'A', prize: 3100, targets: { tremola: [98, 101, 109], 'tremola-giu': [107.5, 111, 119],
       lucomagno: [87, 90.5, 98], 'lucomagno-giu': [91, 94.5, 102] },
     field: [
       opponent('Il Cardiologo', 'cervo', 0, 0.94, 'green', 114), opponent('La Meteorologa', 'tarantola', 2, 0.91, 'red', 115),
@@ -67,7 +70,7 @@ export const DAY: readonly DayClass[] = [
     ],
   },
   {
-    id: 'S', prize: 4800, targets: { tremola: [90, 92.5, 100], 'tremola-giu': [95.5, 98.5, 106],
+    id: 'S', prize: 4800, targets: { tremola: [95.5, 98, 105.5], 'tremola-giu': [104.5, 107.5, 115],
       lucomagno: [84.5, 87.5, 94], 'lucomagno-giu': [88.5, 91.5, 99] },
     field: [opponent('Il Banchiere', 'cervo', 3, 0.96, 'purple', 117), opponent('La Collaudatrice', 'tarantola', 3, 0.955, 'panda', 118)],
   },

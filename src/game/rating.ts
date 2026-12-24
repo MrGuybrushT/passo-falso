@@ -8,11 +8,11 @@ import type { Track } from '../sim/track';
 
 /** Classi dal tempo sulla Tremola del collaudatore, in secondi: ognuna arriva fino al suo limite escluso. */
 export const CLASSES = [
-  { id: 'S', under: 216 },
-  { id: 'A', under: 224 },
-  { id: 'B', under: 232 },
-  { id: 'C', under: 239 },
-  { id: 'D', under: 246 },
+  { id: 'S', under: 223 },
+  { id: 'A', under: 231 },
+  { id: 'B', under: 237.7 },
+  { id: 'C', under: 242 },
+  { id: 'D', under: 249 },
   { id: 'E', under: Infinity },
 ] as const;
 export type ClassId = (typeof CLASSES)[number]['id'];
