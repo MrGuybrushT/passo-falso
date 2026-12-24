@@ -1,6 +1,6 @@
 # ADR 0001: Scelte fondanti di Passo Falso
 
-- **Stato:** accettato
+- **Stato:** accettato; planimetria delle strade svizzere superata dall'[ADR 0013](0013-tremola-vera.md)
 - **Data:** 2026-12-23
 - **Decisore:** Emanuele Porzio
 

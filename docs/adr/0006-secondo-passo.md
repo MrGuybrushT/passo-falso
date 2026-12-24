@@ -15,7 +15,7 @@ Le decisioni contrassegnate con (†) sono valori di partenza, facili da cambiar
 
 ### 1. Lucomagno
 
-Un secondo tracciato con un carattere opposto alla Tremola: più largo, tutto asfalto, curvoni veloci e quattro soli tornanti. Come il primo, è disegnato a mano sulle misure generali e non deriva ancora da OpenStreetMap. Si percorre nei due versi. Di giorno si apre dopo il quinto capitolo.
+Un secondo tracciato con un carattere opposto alla Tremola: più largo, tutto asfalto, curvoni veloci e quattro soli tornanti. È disegnato a mano sulle misure generali e non deriva ancora da dati rilevati; la Tremola invece sì, dall'[ADR 0013](0013-tremola-vera.md). Si percorre nei due versi. Di giorno si apre dopo il quinto capitolo.
 
 Il paesaggio si costruisce la prima volta che ci si va e resta in memoria: chi gioca solo sulla Tremola non ne paga il costo.
 

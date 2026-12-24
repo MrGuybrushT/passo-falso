@@ -14,6 +14,8 @@ Otto capitoli, ventiquattro rivali, otto boss, due passi: la Tremola, stretta e 
 
 I rivali guidano con la tua stessa fisica e senza aiutini. I primi vanno a passeggio. Gli ultimi mettono l'auto di traverso in ogni tornante, e guardarli dal retro è istruttivo: gli stop servono a farti sapere che stanno frenando dopo di te.
 
+La Tremola è quella vera, rilevata da swisstopo: 24 tornanti in poco più di quattro chilometri. L'abbiamo solo addolcita, perché con i raggi originali le auto in due non ci passavano, e il guardrail aveva già abbastanza clienti.
+
 ![Le auto dei boss: il portapacchi era compreso](docs/immagini/boss.jpg)
 
 ## Il calendario
@@ -102,6 +104,8 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | `src/ui/`, `src/input/` | HUD e menu, comandi |
 | `src/audio/` | Motori, turbina e popoff, calcolati al volo: nessun file audio |
 | `src/data/cars.json` | Parametri delle auto |
+| `src/data/passi/` | Strade rilevate: curvatura e pendenza. File generati: non vanno modificati a mano |
+| `tools/passi/` | Generatore delle strade dai dati di swisstopo, in Python, con i dati grezzi in `dati/` |
 
 | Per cambiare | Dove |
 |---|---|
@@ -120,6 +124,8 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | Avversari, tempi e premi di giorno | `src/game/day.ts` |
 | Gare per giornata e titoli finali | `src/game/calendar.ts` |
 | Strade e versi di marcia | `src/game/courses.ts` |
+| Forma della Tremola: tratto, raggio minimo, distanza fra le rampe | `tools/passi/passi.json`, poi rigenerare |
+| Pavé e numerazione delle curve della Tremola | `src/sim/tremola.ts` |
 | Punti e soglie della derapata | `src/game/drift.ts` |
 | Freni che si scaldano | `src/sim/brakes.ts` |
 | Coppe a tema, regole e avversari | `src/game/cups.ts` |
@@ -145,6 +151,17 @@ docker run --rm -v "$PWD":/app -w /app/tools/auto python:3.13-slim \
 
 `python build.py vedova` rigenera una sola auto.
 
+## Rigenerare le strade
+
+Anche qui, per giocare non serve. Dopo una modifica in `tools/passi/`:
+
+```bash
+docker run --rm -v "$PWD":/app -w /app/tools/passi python:3.13-slim \
+  sh -c "pip install -q -r requirements.txt && python costruisci.py"
+```
+
+Lavora sui dati già nel repository, quindi senza rete. Per riscaricarli da swisstopo, aggiungere `python scarica.py &&` prima di `python costruisci.py`.
+
 ## Salvataggi
 
 I progressi stanno nel browser (IndexedDB) e sono legati all'indirizzo: cambiando browser o `PORT` si riparte da zero. Da "Comandi e dati" si esportano e si importano in JSON.
@@ -153,12 +170,16 @@ Finché il gioco è in costruzione, una versione nuova può azzerarli. Avvisa, m
 
 ## Ancora provvisorio
 
-- **Tracciati:** disegnati a mano sulle misure dei passi veri, non ancora derivati da OpenStreetMap. I tornanti sono numerati in attesa dei nomi reali.
+- **Tracciati:** la Tremola è rilevata, il Lucomagno è ancora disegnato a mano. I tornanti sono numerati in attesa dei nomi reali.
+- **Tempi sulla Tremola:** classi, medaglie e ritmo dei rivali sono da ritarare. I vecchi record restano, ma valgono per un'altra strada.
+- **Schermate:** mostrano ancora la Tremola di prima.
 
-Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md).
+Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md).
 
 Il codice l'ha scritto Claude Code. Le idee, le pretese e i guardrail piegati nei collaudi sono di un essere umano.
 
 ## Licenza
 
-[AGPL-3.0-only](LICENSE): se lo metti in rete modificato, pubblichi le modifiche. Nel gioco c'è una sola libreria, [three.js](https://threejs.org), con licenza MIT. I modelli delle auto escono dal generatore in `tools/auto/`, i suoni dal codice in `src/audio/`, i caratteri sono quelli del sistema. Auto, nomi e personaggi sono inventati.
+[AGPL-3.0-only](LICENSE): se lo metti in rete modificato, pubblichi le modifiche. Nel gioco c'è una sola libreria, [three.js](https://threejs.org), con licenza MIT. I modelli delle auto escono dal generatore in `tools/auto/`, i suoni dal codice in `src/audio/`, i caratteri sono quelli del sistema. Auto e personaggi sono inventati; le strade no.
+
+Dati delle strade e del terreno. Fonte: Ufficio federale di topografia swisstopo ([condizioni d'uso](https://www.swisstopo.admin.ch/ogd-conditions)).
