@@ -98,7 +98,8 @@ export class Menu {
     beginScreen();
   }
 
-  private previewOwned(c: OwnedCar): void {
+  /** Mette sulla pedana un'auto del giocatore com'è adesso. */
+  previewOwned(c: OwnedCar): void {
     this.host.preview({ spec: specOf(c), look: c.look, tuning: c.tuning, kit: c.kit, height: activeSettings(c.tuning, c.settings).height, clean: c.wear.clean, damage: c.damage });
   }
 

@@ -88,6 +88,7 @@ export function installDyno(menu: Menu, host: Host): void {
     const car = activeCar(s);
     const model = carById(car.model);
     label();
+    menu.previewOwned(car);
     const mine = classNow(car);
     const level = [0, 1, 2, 3].find((n) => PARTS.every((k) => car.tuning[k] === n)) ?? -1;
     const fitted = PARTS.filter((k) => car.tuning[k] !== 0).map((k) => `${PART_INFO[k].name}: ${partName(k, car.tuning[k])}`);
