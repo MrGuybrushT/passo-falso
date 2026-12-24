@@ -82,7 +82,7 @@ Il garage è ipotecato. Il Banchiere accetta cinque rate, senza scadenza e senza
 - **Regolazioni fini** di rapporti, freni, altezza e barre. Le sbloccano i pezzi giusti, e c'è un tasto per tornare indietro e dare la colpa alle gomme.
 - **Manutenzione.** L'olio si cambia, le gomme finiscono, il motore ignorato si rompe. Avvisa, prima: le spie sul cruscotto non sono decorazioni natalizie.
 - **Guasti.** Turbine senz'olio, motori bolliti, pastiglie finite, gomme forate, frizioni torturate. Niente sfortuna: se succede, è colpa tua.
-- **Carrozzeria.** I guardrail lasciano il segno: graffi, ammaccature, fari rotti, paraurti che penzola. L'auto va identica, la dignità meno. I segni restano finché non paghi, e anche i rivali si portano i loro fino al traguardo.
+- **Carrozzeria.** I guardrail lasciano il segno, e prima ancora si fanno sentire: graffi, ammaccature, fari rotti, paraurti che penzola. L'auto va identica, la dignità meno. I segni restano finché non paghi, e anche i rivali si portano i loro fino al traguardo.
 - **Il Turbina,** il meccanico. Ripara tutto e commenta tutto. Se sei al verde ti rappezza l'auto gratis, ma ci mette fino a domani.
 - **Giro di prova:** due tornanti e si torna ai ferri.
 
@@ -128,7 +128,8 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | `src/assets/cars/` | Modelli delle auto (`.glb`) e relative misure (`models.json`). Sono file generati: non vanno modificati a mano |
 | `tools/auto/` | Generatore dei modelli, in Python. Serve solo per cambiarne la forma |
 | `src/ui/`, `src/input/` | HUD e menu, comandi |
-| `src/audio/` | Motori, turbina e popoff, calcolati al volo: nessun file audio |
+| `src/audio/` | Motori, turbina, popoff, gomme e striscio, calcolati al volo. `hits.ts` sceglie quale botto suonare e quanto forte |
+| `src/assets/suoni/` | I colpi, unici suoni registrati: quattro MP3, con fonti e licenze in `FONTI.md` |
 | `src/data/cars.json` | Parametri delle auto |
 | `src/data/passi/` | Strade rilevate: curvatura e pendenza. File generati: non vanno modificati a mano |
 | `tools/passi/` | Generatore delle strade dai dati di swisstopo, in Python, con i dati grezzi in `dati/` |
@@ -208,12 +209,12 @@ Finché il gioco è in costruzione, una versione nuova può azzerarli. Avvisa, m
 - **Difficoltà:** ce n'è una sola.
 - **Telefono:** il banco di lavoro è pensato per uno schermo largo.
 
-Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono calcolato](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md), [gli altri passi](docs/adr/0014-altri-passi.md), [storia, garage e parcheggio](docs/adr/0015-storia-garage-parcheggio.md).
+Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md), [gli altri passi](docs/adr/0014-altri-passi.md), [storia, garage e parcheggio](docs/adr/0015-storia-garage-parcheggio.md).
 
 Il codice l'ha scritto Claude Code. Le idee, le pretese e i guardrail piegati nei collaudi sono di un essere umano.
 
 ## Licenza
 
-[AGPL-3.0-only](LICENSE): se lo metti in rete modificato, pubblichi le modifiche. Nel gioco c'è una sola libreria, [three.js](https://threejs.org), con licenza MIT. I modelli delle auto escono dal generatore in `tools/auto/`, i suoni dal codice in `src/audio/`, le immagini dell'introduzione sono scene del gioco, i caratteri sono quelli del sistema. Auto e personaggi sono inventati; le strade no.
+[AGPL-3.0-only](LICENSE): se lo metti in rete modificato, pubblichi le modifiche. Nel gioco c'è una sola libreria, [three.js](https://threejs.org), con licenza MIT. I modelli delle auto escono dal generatore in `tools/auto/`, i suoni dal codice in `src/audio/`, tranne i colpi: registrazioni CC0 1.0 da Freesound, [crash.wav](https://freesound.org/people/moxobna/sounds/40158/) di moxobna per il guardrail e [Clank Car Crash Collision](https://freesound.org/people/qubodup/sounds/151624/) di qubodup, a partire dalla precedente, per le altre auto ([dettagli](src/assets/suoni/FONTI.md)); le immagini dell'introduzione sono scene del gioco, i caratteri sono quelli del sistema. Auto e personaggi sono inventati; le strade no.
 
 Dati delle strade e del terreno. Fonte: Ufficio federale di topografia swisstopo ([condizioni d'uso](https://www.swisstopo.admin.ch/ogd-conditions)).

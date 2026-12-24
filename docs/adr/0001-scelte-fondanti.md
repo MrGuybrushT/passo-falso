@@ -55,7 +55,7 @@ Il rischio principale è il modello di guida. Se guidare non diverte, garage e t
 | Modelli | glTF con parti modificabili come nodi separati. Previsti in Blender, generati in Python dall'[ADR 0002](0002-progressione.md) |
 | Interfaccia | HTML/CSS sopra il canvas; Preact solo se la complessità lo richiede |
 | Salvataggi | IndexedDB con schema versionato, esportazione JSON |
-| Audio | Web Audio, campioni a vari regimi in dissolvenza incrociata. Sostituito dall'[ADR 0010](0010-suono.md): suoni calcolati |
+| Audio | Web Audio, campioni a vari regimi in dissolvenza incrociata. Sostituito dall'[ADR 0010](0010-suono.md): suoni calcolati, tranne i colpi degli urti, registrati |
 | Input | Tastiera e Gamepad API |
 | Test | Vitest sulla simulazione, senza grafica |
 | Distribuzione | Repository git, avvio in locale con `make up`; nessun backend e nessuna CI/CD, vedi il punto 11 |
