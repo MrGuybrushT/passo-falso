@@ -1,0 +1,17 @@
+name: passo-falso
+services:
+  game:
+    build: .
+    init: true
+    ports:
+      # Solo da questa macchina. Porta diversa: make up PORT=8080
+      - "127.0.0.1:${PORT:-5173}:5173"
+    volumes:
+      - .:/app
+      # Copre l'eventuale node_modules dell'host, che contiene binari per un altro sistema.
+      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

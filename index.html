@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a1020" />
+    <link rel="icon" href="data:," />
+    <title>Passo Falso</title>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Passo Falso, corsa in montagna"></canvas>
+    <div id="hud" hidden>
+      <div class="sp sp-player"><div class="sp-head"><span>Tu</span><b id="sp-player-n">100</b></div><div class="track"><i id="sp-player"></i></div></div>
+      <div class="mid"><b id="clock">0:00.0</b><span id="gap"></span></div>
+      <div class="sp sp-bot"><div class="sp-head"><b id="sp-bot-n">100</b><span id="bot-name">Bot</span></div><div class="track"><i id="sp-bot"></i></div></div>
+      <div id="next"><div id="turn"></div><div id="turn-after"></div></div>
+      <div id="slide"></div>
+      <div id="notice" role="alert" hidden></div>
+      <div id="count" aria-live="assertive"></div>
+      <canvas id="map" width="300" height="360"></canvas>
+      <div class="dash">
+        <div id="dials"></div>
+      </div>
+    </div>
+    <div id="replay" hidden><b>Replay</b> C o Y: telecamera. Gas: avanti veloce. Esc o B: esci</div>
+    <div id="menu"></div>
+    <div id="loading" role="status">Scaldo i motori…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
