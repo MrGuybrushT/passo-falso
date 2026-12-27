@@ -72,6 +72,14 @@ function buildMaterials(look: Look, rims: string, light: Light, clean: number): 
     lower: std(dusty(paint.lower), 0.5 + 0.4 * dust),
     carbon: std('#1d1f24', 0.35, 0.3),
     glass: std('#07090c', 0.05),
+    // Vetri fumé: si vede dentro, ma i riflessi restano pieni (vedi `glass` in bodywork).
+    window: std('#07090c', 0.05, 0, { transparent: true, opacity: 0.42, depthWrite: false, forceSinglePass: true }),
+    // Dentro non arrivano ombre: colori spenti e pochi riflessi, o l'abitacolo sembrerebbe illuminato.
+    lining: std('#0c0d0f', 0.95, 0, { envMapIntensity: envMapIntensity * 0.3 }),
+    trim: std('#1b1c20', 0.8, 0, { envMapIntensity: envMapIntensity * 0.5 }),
+    bolster: std('#17181c', 0.95, 0, { envMapIntensity: envMapIntensity * 0.4 }),
+    belt: std('#a3131a', 0.8),
+    cage: std('#d5d8dc', 0.45, 0.1),
     screen: std('#8fa6b0', 0.05, 0, { transparent: true, opacity: 0.2, depthWrite: false }),
     black: std('#0b0c0e', 0.35),
     dark: std('#060607', 0.9),
@@ -103,6 +111,8 @@ function visibleGroups(stage: Record<Part, number>, wing: string, kit: boolean):
   const groups = new Set(['base', 'hood', 'trunk', 'roof', `wing_${wing}`, `pipes${stage.exhaust}`, `turbo${stage.turbo}`]);
   if (stage.engine >= 1) groups.add('engine1');
   if (stage.engine >= 2) groups.add(`engine${stage.engine}`);
+  // Al massimo dell'alleggerimento via divanetto e poltrone: gusci e gabbia.
+  groups.add('cabin').add(stage.weight >= 3 ? 'cage' : 'trim');
   if (kit) groups.add('kit');
   return groups;
 }
@@ -113,6 +123,7 @@ const TINTED: { slot: Part; group: RegExp; material: string }[] = [
   { slot: 'engine', group: /^engine/, material: 'black' },
   { slot: 'exhaust', group: /^pipes/, material: 'chrome' },
   { slot: 'turbo', group: /^turbo/, material: 'metal' },
+  { slot: 'weight', group: /^cage/, material: 'cage' },
 ];
 
 /**

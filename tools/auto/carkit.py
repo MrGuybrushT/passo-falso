@@ -83,9 +83,10 @@ class Car:
     def extra_top(self, x, z): return 0
     def carve(self, f, x, y, z): return f
     roof = belt = None
+    glazing = 'glass'               # materiale dei vetri: 'window' si vede attraverso, e dietro serve un abitacolo
 
     def __init__(self):
-        self.parts = {}; self.seams = []
+        self.parts = {}; self.single = {}; self.seams = []; self.openings = []
 
     # ------------------------------------------------------------ superfici
     def top_at(self, x, z):
@@ -129,8 +130,9 @@ class Car:
         return smin(b, self.green(x, y, z), self.blend) if self.roof else b
 
     # ------------------------------------------------------------ pezzi e tagli
-    def add(self, mat, m, group='base'):
-        if len(m.f): self.parts.setdefault((group, mat), []).append(m)
+    def add(self, mat, m, group='base', once=False):
+        """I pezzi si specchiano sull'altro lato, tranne quelli con `once`: il volante è uno solo."""
+        if len(m.f): (self.single if once else self.parts).setdefault((group, mat), []).append(m)
 
     def cut(self, m, sdf, where, axes):
         d = sdf(m.p[:, axes[0]], m.p[:, axes[1]])
@@ -212,16 +214,20 @@ class Car:
     def sills(self, y, mat='lower', where=lambda p: np.abs(p[:, 2]) < 9):
         self.inset(lambda u, v: v - y, where, XY, mat)
 
-    def window(self, poly, where, axes, frame=.014, pillars=(), lift=.003, mat='glass'):
+    def window(self, poly, where, axes, frame=.014, pillars=(), lift=.003, mat=None):
         """Vetro con guarnizione; `pillars` sono (z in basso, inclinazione, semilarghezza)."""
         # Il vetro finisce dove la cabina incontra la lamiera, qualunque sia il contorno.
         edge = lambda p: np.maximum(poly(p[:, axes[0]], p[:, axes[1]]), self.green(*p.T) - self.body(*p.T) + .020)
+        if not mat: self.openings.append((edge, where))
         d, ok = edge(self.skin.p), where(self.skin.p)
         ins, self.skin, _ = split(self.skin, np.where(ok, d, np.maximum(np.abs(d), .02)))
         ins, trim, _ = split(ins, edge(ins.p) + frame); self.add('black', displaced(trim, lift))
         for z0, lean, w in pillars:
-            post, ins, _ = split(ins, np.abs(ins.p[:, 2] - z0 - (ins.p[:, 1] - 1.0) * lean) - w); self.add('black', post)
-        self.add(mat, ins)
+            off = lambda p: p[:, 2] - z0 - (p[:, 1] - 1.0) * lean
+            # Due tagli diritti: un taglio solo su |distanza| si sfrangia fra un vertice e l'altro.
+            post, back, _ = split(ins, -w - off(ins.p)); post, front, _ = split(post, off(post.p) - w); ins = join(back, front)
+            self.add('black', post)
+        self.add(mat or self.glazing, ins)
 
     def lens(self, poly, where, axes=XY, sink=.006, fine=2, border=.012, keep=False):
         """Ritaglia un fanale, ne chiude il bordo e restituisce la superficie da dividere."""
@@ -254,12 +260,13 @@ class Car:
     def handle(self, y, z, length=.10):
         self.add('paint', blob((self.x_side(y, z) + .004, y, z), (.012, .013, length), 3, (8, 16)))
 
-    def floor(self, w, z0, z1, y=(.24, .50)):
+    def floor(self, w, z0, z1, y=(.24, .50), well=None):
         """Fondo scuro: chiude la vista attraverso prese e passaruota."""
-        inner = min(self.wheel_out) - max(self.tyre) - .05
-        self.add('dark', box((inner, y[1] - y[0], z1 - z0), (inner / 2, sum(y) / 2, (z0 + z1) / 2)))
-        a, b = self.axles[1] + self.arch[1] + .02, self.axles[0] - self.arch[0] - .02
-        self.add('dark', box((w, y[1] - y[0], b - a), (w / 2, sum(y) / 2, (a + b) / 2)))
+        inner = min(self.wheel_out) - max(self.tyre) - .05; a, b = self.axles[1] + self.arch[1] + .02, self.axles[0] - self.arch[0] - .02
+        block = lambda w, z0, z1, top: self.add('dark', box((w, top - y[0], z1 - z0), (w / 2, (top + y[0]) / 2, (z0 + z1) / 2)))
+        # `well` è il pozzetto dell'abitacolo, da z a z, dove il fondo è largo solo `w`: più in fuori bucherebbe la portiera ammaccata.
+        if well: rear, front, low = well; block(inner, z0, rear, y[1]); block(inner, front, z1, y[1]); block(w, rear, front, low)
+        else: block(inner, z0, z1, y[1]); block(w, a, b, y[1])
 
     def slats(self, ys, x0, x1, end=1, sink=.020, r=.005, mat='black'):
         """Listelli che seguono la curva del paraurti, appena dentro la bocca."""
@@ -400,7 +407,9 @@ class Car:
         self.start(); self.arches(); self.details(); self.finish(); self.options()
         out = {}
         for key, ms in self.parts.items(): out[key] = join(*ms)
-        return self.lighten(out)
+        out = self.lighten(out)
+        for key, ms in self.single.items(): out[key] = join(*([out[key]] if key in out else []), *ms)
+        return out
 
     def options(self): pass
 
@@ -408,8 +417,8 @@ class Car:
         """Decima i pezzi fitti tenendo fermi i bordi, poi riprende le normali dall'originale."""
         out = {}
         for (group, mat), m in parts.items():
-            keep = dict(paint=.50, glass=.40, silver=.50).get(mat, .16) if group in ('base', 'hood', 'trunk', 'roof') else .12 if group == 'kit' else .30
-            if len(m.f) > 500:
+            keep = 1 if group in ('cabin', 'trim', 'cage') else dict(paint=.50, glass=.40, window=.40, silver=.50).get(mat, .16) if group in ('base', 'hood', 'trunk', 'roof') else .12 if group == 'kit' else .30
+            if len(m.f) > 500 and keep < 1:
                 m = reduce(m, max(400, int(len(m.f) * keep)))
                 # Sulla lamiera la normale si legge dalla forma esatta: niente riflessi ondulati.
                 g = gradient(self.f, m.p); on = (np.abs(self.f(*m.p.T)) < .004) & (np.einsum('ij,ij->i', g, m.n) > .75); m.n[on] = g[on]

@@ -1,7 +1,7 @@
 """Libellula: spider minuscola a motore centrale, parafanghi alti e porte basse."""
-from carkit import *
+from interior import *
 
-class Libellula(Car):
+class Libellula(Cabin):
     id = 'libellula'; tail_z = 1.4
     axles = (1.150, -1.150); radius = (.299, .317); arch = (.336, .354); wheel_out = (.825, .866); tyre = (.180, .225)
     half = .792; shoulder = .66; slope = -.030; tumble = (.22, 1.5); bottom = .135; k_top = .085; k_nose = .085; k_tail = .040
@@ -10,6 +10,7 @@ class Libellula(Car):
     nose_plan = (.110, .46, .42, 2.1); tail_plan = (.055, .34, .54, 2.1)
     grip = (.45, -1.25, 1.10); fine = (.024, 124, 56); eye_z = .72; beam = (.60, .66, 1.72)
     screen_top = (1.085, .02)
+    seat_at = (.300, .37, -.02); seat_size = .86; hoop_z = -.47; floor_y = .30; bulkhead = -.46; dash = (.42, .74, .25)
     hood = staticmethod(spline([(1.90, .445), (1.83, .515), (1.70, .572), (1.45, .628), (1.15, .672), (.90, .712), (.70, .752), (.52, .772), (.30, .752), (-.30, .768), (-.55, .820), (-.85, .862), (-1.3, .870), (-1.65, .872), (-1.90, .885)]))
     nose = staticmethod(spline([(.12, 1.72), (.19, 1.810), (.29, 1.872), (.40, 1.890), (.49, 1.868), (.58, 1.790), (.68, 1.640), (.80, 1.43), (.95, 1.12)]))
     tail = staticmethod(spline([(.13, 1.66), (.24, 1.745), (.38, 1.800), (.55, 1.840), (.72, 1.858), (.84, 1.872), (.95, 1.900)]))
@@ -56,15 +57,15 @@ class Libellula(Car):
         hole = polygon([(-1, .36), (.40, .36), (.545, .28), (.600, .05), (.600, -.33), (.560, -.44), (-1, -.44)], .05)
         _, self.skin, seg = self.cut(self.skin, hole, lambda p: (p[:, 1] > .55) & (np.abs(p[:, 2]) < .7), XZ)
         self.add('black', wall(seg, [0, -.030, 0])); self.add('dark', wall(seg + [0, -.030, 0], [0, -.42, 0]))
-        self.add('dark', box((.62, .02, .95), (.31, .30, -.05))); self.add('dark', blob((.0, .40, -.02), (.09, .12, .45), 6))
-        # Plancia, sedili a guscio, volante a sinistra (il disegno è simmetrico: ne vedi uno per lato solo se manca il passeggero).
+        self.add('dark', box((.56, .02, .95), (.28, .30, -.05))); self.add('dark', blob((.0, .40, -.02), (.09, .12, .45), 6))
+        # Plancia, sedili di serie, volante a sinistra.
         self.add('black', blob((0, .665, .36), (.585, .075, .11), 5, (12, 40)))
         for m, c, r, e in (('seat', (.300, .400, -.10), (.205, .075, .24), 4), ('seat', (.300, .620, -.345), (.205, .270, .070), 4.5), ('seat', (.300, .905, -.385), (.115, .085, .050), 4)):
-            b = blob(c, r, e, (14, 24)); self.add(m, tilt(b, .16, (0, .40, -.30)) if c[1] > .5 else b)
-        for s in (-1, 1): self.add('dark', blob((.300 + s * .185, .560, -.300), (.030, .20, .075), 3, (10, 14)))
+            b = blob(c, r, e, (14, 24)); self.add(m, tilt(b, .16, (0, .40, -.30)) if c[1] > .5 else b, 'trim')
+        for s in (-1, 1): self.add('dark', blob((.300 + s * .185, .560, -.300), (.030, .20, .075), 3, (10, 14)), 'trim')
         t = np.linspace(0, 2 * np.pi, 29); self.wheel_at = (.300, .735, .16)
-        ring = np.c_[.300 + .155 * np.cos(t), .735 + .150 * np.sin(t), .165 - .150 * np.sin(t) * .38]; self.add('steer', tube(ring, .013, 8))
-        self.add('steer', box((.28, .024, .016), (.300, .735, .165))); self.add('steer', tube([(.300, .735, .165), (.300, .69, .32)], .020, 8))
+        ring = np.c_[.300 + .155 * np.cos(t), .735 + .150 * np.sin(t), .165 - .150 * np.sin(t) * .38]; self.add('steer', tube(ring, .013, 8), 'base', True)
+        self.add('steer', box((.28, .024, .016), (.300, .735, .165)), 'base', True); self.add('steer', tube([(.300, .735, .165), (.300, .69, .32)], .020, 8), 'base', True)
         # Parabrezza curvo: da base a cornice.
         u = np.linspace(0, 1, 18); yt, zt = self.screen_top
         base = np.c_[.640 * u, [self.y_top(.640 * k, .640 - .30 * k ** 2) - .008 for k in u], .640 - .30 * u ** 2]
@@ -72,8 +73,21 @@ class Libellula(Car):
         v = np.linspace(0, 1, 7)[:, None, None]; g = base * (1 - v) + top * v; g[..., 1] += .014 * np.sin(np.pi * v[..., 0]); self.add('screen', grid(g))
         self.add('black', tube(top, .016, 8)); self.add('paint', tube([base[-1] * (1 - k) + top[-1] * k + [0, .014 * np.sin(np.pi * k), 0] for k in np.linspace(0, 1, 8)], .019, 8)); self.add('black', tube(base + [0, .004, 0], .010, 6))
         # Roll-bar.
-        self.add('black', tube([(0, .985, -.475), (.44, .985, -.475), (.52, .955, -.475), (.560, .88, -.475), (.570, .74, -.475)], .026, 10))
-        self.add('screen', self.slab_z(polygon([(-1, .80), (-1, .972), (.20, .972), (.20, .80)], .01), -.480))
+        self.add('black', tube([(0, .985, -.475), (.44, .985, -.475), (.52, .955, -.475), (.560, .88, -.475), (.570, .74, -.475)], .026, 10), 'trim')
+        self.add('screen', self.slab_z(polygon([(-1, .80), (-1, .972), (.20, .972), (.20, .80)], .01), -.480), 'trim')
+        self.race_seats(); self.cage()
+
+    def cage(self):
+        """Cellula esterna: non c'è un tetto a cui adattarsi, quindi i tubi si danno a misura."""
+        z = self.hoop_z; bar = lambda points, r=.019, once=False, radius=.11: self.pipe(points, r, once, radius, None)
+        deck = lambda x, z: (x, self.y_top(x, z) + .004, z)
+        # Arco alto sopra i caschi, diagonale, barra delle cinture.
+        bar([(0, 1.215, z), (.47, 1.215, z), (.565, .92, z), (.570, .66, z)], .022)
+        bar([(.44, 1.195, z), (-.560, .74, z)], .018, True); bar([(0, .795, z), (.565, .795, z)], .018)
+        # Puntoni sul cofano motore, dentro le pinne, con le piastre d'appoggio.
+        foot = deck(.235, -1.16); bar([(.40, 1.205, z - .01), foot], .018); self.add('cage', blob(foot, (.040, .008, .045), 5, (6, 14)), 'cage')
+        # Laterali: dall'arco alla base del parabrezza, e barra bassa sulla porta.
+        bar([(.560, .930, z), (.560, .850, -.10), (.575, .700, .26)], .018); bar([(.567, .70, z), (.572, .60, -.08), (.578, .58, .28)], .018)
 
     def slab_z(self, poly, z):
         xs, ys = np.arange(0, .7, .02), np.arange(.7, 1.1, .02); p = np.stack(np.broadcast_arrays(xs[None, :], ys[:, None], z), -1)

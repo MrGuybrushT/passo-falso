@@ -1,7 +1,7 @@
 """Tarantola: berlina integrale a tre volumi, presa sul cofano e ala alta."""
-from carkit import *
+from interior import *
 
-class Tarantola(Car):
+class Tarantola(Cabin):
     id = 'tarantola'; tail_z = 1.90; scale = .97
     axles = (1.2625, -1.2625); radius = (.317, .317); arch = (.358, .358); wheel_out = (.852, .848); tyre = (.225, .225)
     half = .830; shoulder = .82; slope = -.022; tumble = (.22, 1.8); k_top = .060; k_nose = .055; k_tail = .035
@@ -9,6 +9,8 @@ class Tarantola(Car):
     flare_f = (.042, .39, .66, .86); flare_r = (.042, .41, .68, .90)
     nose_plan = (.060, .34, .54, 2.1); tail_plan = (.030, .24, .60, 2.2)
     cabin = dict(lean=.140, base=1.00, span=.40, front=.14, back=.08, crown=.028, k=.055, fade=(.3, -1.5)); blend = .018
+    seat_at = (.345, .56, .05); floor_y = .53; belt_y = .955; dash = (.84, .930, .42); wheel_at = (.345, .850, .305); hoop_z = -.50
+    screen = ((.58, .985, .72), (.47, 1.355, -.02)); stay = (.46, .975, -1.42); bench = (-.86, -1.10, .62); shelf = (-1.15, -1.64, .990); cards = (-1.20, .92)
     grip = (.55, -1.65, 1.50); eye_z = 1.0; beam = (.60, .72, 2.14)
     hood = staticmethod(spline([(2.18, .700), (2.10, .768), (1.95, .806), (1.60, .855), (1.26, .900), (1.0, .935), (.80, .957), (0, .950), (-.8, .978), (-1.4, 1.008), (-1.7, 1.022), (-2.0, 1.028), (-2.25, 1.026)]))
     nose = staticmethod(spline([(.14, 2.05), (.22, 2.125), (.34, 2.165), (.55, 2.170), (.66, 2.152), (.74, 2.115), (.82, 2.03), (.95, 1.85)]))
@@ -53,7 +55,8 @@ class Tarantola(Car):
         self.window(polygon([(-1, 1.050), (-1, 1.362), (.26, 1.355), (.430, 1.330), (.570, 1.090), (.555, 1.050)], .02), lambda p: (p[:, 2] < -.98) & (p[:, 2] > -1.8), XY)
         self.scoop(1.345, .46, .27, .085, 'base')
         self.mirror((.895, 1.065, .52), (.094, .066, .058)); self.handle(.835, -.17); self.handle(.850, -.98)
-        self.floor(.58, -2.0, 1.95)
+        self.floor(.50, -2.0, 1.95)
+        self.cockpit()
 
     def options(self):
         # Ala di serie con i montanti alle estremità.

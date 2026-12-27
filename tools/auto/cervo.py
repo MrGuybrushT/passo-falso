@@ -1,7 +1,7 @@
 """Cervo Volante: gran turismo a motore posteriore, fari ovali sui parafanghi e tetto che scende fino alla coda."""
-from carkit import *
+from interior import *
 
-class Cervo(Car):
+class Cervo(Cabin):
     id = 'cervo'; scale = .985; nose_z, tail_z = 0.0, 1.72
     axles = (1.225, -1.225); radius = (.343, .361); arch = (.374, .392); wheel_out = (.915, .950); tyre = (.255, .315)
     half = .872; shoulder = .76; slope = -.012; tumble = (.24, 1.35); bottom = .135; k_top = .080; k_nose = .080; k_tail = .070
@@ -9,6 +9,8 @@ class Cervo(Car):
     flare_f = (.046, .46, .62, .88); flare_r = (.092, .62, .68, 1.00)
     nose_plan = (.100, .42, .48, 2.1); tail_plan = (.085, .34, .54, 2.1)
     cabin = dict(lean=.190, base=.94, span=.36, front=.17, back=.10, crown=.036, k=.060, fade=(.3, -1.7)); blend = .040
+    seat_at = (.355, .44, .01); floor_y = .42; belt_y = .900; dash = (.86, .845, .47); wheel_at = (.355, .765, .355); hoop_z = -.60
+    screen = ((.59, .905, .74), (.45, 1.215, .03)); stay = (.40, .925, -1.30); bench = (-.80, -.97, .50); shelf = (-1.01, -1.52, .885); cards = (-1.05, .90)
     grip = (.50, -1.60, 1.42); eye_z = 1.02; beam = (.64, .70, 2.10)
     hood = staticmethod(spline([(2.24, .490), (2.16, .570), (2.00, .632), (1.70, .706), (1.40, .765), (1.10, .822), (.90, .862), (.6, .880), (-.6, .900), (-1.2, .905), (-1.6, .890), (-1.9, .855), (-2.1, .810), (-2.31, .735)]))
     nose = staticmethod(spline([(.12, 2.09), (.19, 2.175), (.31, 2.225), (.45, 2.235), (.54, 2.205), (.63, 2.110), (.73, 1.92), (.85, 1.62)]))
@@ -54,7 +56,8 @@ class Cervo(Car):
         self.inset(polygon([(-1, -1.68), (.400, -1.68), (.455, -1.86), (-1, -1.86)], .015), lambda p: (p[:, 1] > .76) & (p[:, 2] < -1.4), XZ, 'grille', .008)
         for x in np.linspace(.03, .39, 7): self.add('black', tube([(x, self.y_top(x, z) + .001, z) for z in (-1.69, -1.77, -1.85)], .006, 6))
         self.mirror((.945, 1.005, .50), (.092, .060, .060)); self.handle(.735, -.34, .085)
-        self.floor(.60, -2.0, 1.95)
+        self.floor(.50, -2.0, 1.95)
+        self.cockpit()
 
     def options(self):
         # Alettone di serie: piano largo, appena sollevato dalla coda.

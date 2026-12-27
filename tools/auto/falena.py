@@ -1,7 +1,7 @@
 """Falena: coupé 2+2 leggera, cofano basso e fari a freccia."""
-from carkit import *
+from interior import *
 
-class Falena(Car):
+class Falena(Cabin):
     id = 'falena'; tail_z = 1.78; scale = .98
     axles = (1.285, -1.285); radius = (.313, .313); arch = (.349, .349); wheel_out = (.868, .878); tyre = (.215, .215)
     half = .848; shoulder = .76; slope = -.020; tumble = (.25, 1.5); k_top = .065
@@ -9,6 +9,8 @@ class Falena(Car):
     flare_f = (.044, .42, .56, .82); flare_r = (.052, .50, .62, .92)
     nose_plan = (.095, .40, .50, 2.1); tail_plan = (.060, .32, .56, 2.1)
     cabin = dict(lean=.185, base=.92, span=.36, front=.17, back=.13, crown=.032, k=.055, fade=(.2, -1.35))
+    seat_at = (.345, .44, -.06); floor_y = .42; belt_y = .905; dash = (.76, .885, .38); wheel_at = (.345, .800, .265); hoop_z = -.72
+    screen = ((.60, .930, .66), (.49, 1.215, -.06)); stay = (.44, .905, -1.45); bench = (-.95, -1.17, .52); shelf = (-1.20, -1.72, .945); cards = (-1.25, .84)
     grip = (.50, -1.50, 1.40); eye_z = .92; beam = (.62, .64, 2.12)
     hood = staticmethod(spline([(2.13, .600), (2.05, .665), (1.90, .722), (1.60, .782), (1.285, .822), (.95, .862), (.75, .890), (0, .895), (-.8, .925), (-1.3, .953), (-1.7, .970), (-2.0, .980), (-2.12, .992)]))
     nose = staticmethod(spline([(.15, 2.02), (.23, 2.085), (.36, 2.125), (.48, 2.130), (.57, 2.110), (.65, 2.055), (.73, 1.95), (.85, 1.75)]))
@@ -56,7 +58,8 @@ class Falena(Car):
         self.window(polygon([(-1, .84), (-1, 1.236), (.12, 1.234), (.38, 1.222), (.495, 1.200), (.655, .905), (.655, .84)], .02), lambda p: (p[:, 2] > -.25) & (p[:, 2] < 1.1), XY)
         self.window(polygon([(-1, 1.012), (-1, 1.210), (.26, 1.205), (.400, 1.182), (.545, 1.040), (.520, 1.012)], .02), lambda p: (p[:, 2] < -.80) & (p[:, 2] > -1.8), XY)
         self.mirror((.905, .975, .50), (.092, .058, .058)); self.handle(.785, -.47)
-        self.floor(.60, -1.95, 1.90)
+        self.floor(.50, -1.95, 1.90)
+        self.cockpit()
 
     def options(self):
         self.lip('wing_stock', .62, -2.085, .034, .12, 'lower')

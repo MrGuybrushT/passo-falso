@@ -1,7 +1,7 @@
 """Zanzara: citycar a motore posteriore, muso cortissimo e ruote agli angoli."""
-from carkit import *
+from interior import *
 
-class Zanzara(Car):
+class Zanzara(Cabin):
     id = 'zanzara'; tail_z = 1.42; scale = .95
     axles = (1.246, -1.246); radius = (.299, .299); arch = (.332, .334); wheel_out = (.808, .812); tyre = (.185, .205)
     half = .792; shoulder = .93; slope = -.020; tumble = (.25, 1.6); k_top = .085; k_nose = .075; k_tail = .06
@@ -9,6 +9,8 @@ class Zanzara(Car):
     flare_f = (.026, .37, .60, .86); flare_r = (.034, .40, .62, .92)
     nose_plan = (.075, .34, .48, 2.1); tail_plan = (.035, .24, .56, 2.1)
     cabin = dict(lean=.125, base=1.06, span=.42, front=.15, back=.06, crown=.030, k=.085, fade=(.4, -1.55)); blend = .03
+    seat_at = (.335, .62, .10); floor_y = .56; belt_y = 1.035; dash = (.94, 1.000, .52); wheel_at = (.335, .920, .405); hoop_z = -.44
+    screen = ((.62, 1.075, .84), (.50, 1.455, .24)); stay = (.46, 1.055, -1.42); bench = (-.80, -1.10, .70); shelf = (-1.15, -1.60, 1.035); cards = (-1.52, 1.00)
     grip = (.62, -1.20, 1.25); fine = (.026, 116, 50); eye_z = 1.12; beam = (.58, .74, 1.88)
     hood = staticmethod(spline([(1.89, .66), (1.84, .765), (1.74, .845), (1.58, .915), (1.40, .962), (1.2, 1.000), (1.0, 1.022), (.7, 1.03), (0, 1.02), (-.8, 1.050), (-1.3, 1.070), (-1.72, 1.075)]))
     nose = staticmethod(spline([(.15, 1.79), (.24, 1.845), (.38, 1.874), (.55, 1.876), (.68, 1.862), (.78, 1.825), (.88, 1.745), (1.0, 1.58)]))
@@ -32,7 +34,8 @@ class Zanzara(Car):
         self.recess(polygon([(.505, .395), (.520, .485), (.735, .515), (.755, .455), (.720, .390)], .02), front, .012, 'black')
         for x in (.575, .665): self.add('glow', lathe_z([(0, .028), (.012, .026), (.014, 0)], (x, .450 + (x - .575) * .12, self.z_face(x, .45, 1) - .018), 18))
         # Portellone tutto di vetro, fanali verticali incastonati nelle spalle.
-        self.inset(polygon([(-1, .815), (-1, 1.425), (.36, 1.420), (.490, 1.385), (.560, 1.120), (.545, .880), (.500, .815)], .03), rear, XY, 'glass')
+        hatch = polygon([(-1, .815), (-1, 1.425), (.36, 1.420), (.490, 1.385), (.560, 1.120), (.545, .880), (.500, .815)], .03); self.inset(lambda u, v: np.maximum(hatch(u, v), v - 1.045), rear, XY, 'glass')
+        pane = lambda u, v: np.maximum(hatch(u, v), 1.045 - v); self.openings.append((lambda p: pane(p[:, 0], p[:, 1]), rear)); self.inset(pane, rear, XY, self.glazing)
         m = self.lens(polygon([(.578, .800), (.590, 1.055), (.690, 1.075), (.775, 1.040), (.80, .900), (.775, .800), (.680, .775)], .035), rear)
         m = self.bar(m, polygon([(.625, .835), (.630, 1.020), (.735, 1.005), (.735, .985), (.652, .995), (.648, .855), (.745, .850), (.745, .832)], .004), 'redglow')
         m = self.bar(m, oval(.695, .925, .030, .045), 'clear'); self.add('red', m)
@@ -50,7 +53,8 @@ class Zanzara(Car):
         self.window(polygon([(.690, 1.065), (.560, 1.165), (.400, 1.285), (.200, 1.395), (-.02, 1.455), (-.35, 1.480), (-.75, 1.470), (-1.00, 1.430), (-1.12, 1.340), (-1.12, 1.230), (-1.00, 1.150), (-.60, 1.085), (-.30, 1.060)], .02), lambda p: (p[:, 0] > .42) & (p[:, 1] > .95), ZY, .014, [(-.275, 0, .030)])
         self.window(polygon([(-1, .9), (-1, 1.482), (.24, 1.478), (.50, 1.455), (.555, 1.42), (.690, 1.05), (.690, .9)], .03), lambda p: (p[:, 2] > .02) & (p[:, 2] < 1.4), XY)
         self.mirror((.875, 1.130, .60), (.092, .070, .060)); self.handle(.895, -.13, .09)
-        self.floor(.55, -1.55, 1.65)
+        self.floor(.50, -1.55, 1.65)
+        self.cockpit()
 
     def options(self):
         self.lip('wing_stock', .52, -1.560, .010, .22, y=1.462, curve=.02, tip=.8, drop=.040, slope=.16)

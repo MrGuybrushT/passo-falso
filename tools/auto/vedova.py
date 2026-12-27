@@ -1,7 +1,7 @@
 """Vedova: coupé compatta e muscolosa, doppia narice e carreggiate larghe."""
-from carkit import *
+from interior import *
 
-class Vedova(Car):
+class Vedova(Cabin):
     id = 'vedova'; scale = .985; nose_z, tail_z = 0.0, 1.95
     axles = (1.3465, -1.3465); radius = (.331, .334); arch = (.374, .374); wheel_out = (.912, .924); tyre = (.245, .270)
     bottom = .165; blend = .012; grip = (.55, -1.62, 1.45); eye_z = 1.0; beam = (.60, .68, 2.08)
@@ -65,7 +65,8 @@ class Vedova(Car):
         self.window(polygon([(.470, .975), (.300, 1.080), (.080, 1.190), (-.130, 1.272), (-.330, 1.312), (-.560, 1.322), (-.800, 1.302), (-1.000, 1.258), (-1.170, 1.196), (-1.285, 1.128), (-1.290, 1.105), (-1.225, 1.062), (-1.180, 1.020), (-1.140, 1.008)], .012), lambda p: (p[:, 0] > .42) & (p[:, 1] > .9), ZY, .013, [(-.638, -.12, .020)])
         self.window(polygon([(-1, .90), (-1, 1.352), (.10, 1.350), (.40, 1.338), (.535, 1.318), (.690, .97), (.70, .90)], .02), lambda p: (p[:, 2] > -.20) & (p[:, 2] < 1.1), XY, .016)
         self.window(polygon([(-1, 1.074), (-1, 1.322), (.30, 1.316), (.435, 1.296), (.590, 1.092), (.575, 1.074)], .02), lambda p: (p[:, 2] < -.95) & (p[:, 2] > -1.9), XY, .016)
-        self.mirror((.900, 1.050, .455)); self.handle(.845, -.545); self.floor(.62, -2.05, 1.95)
+        self.mirror((.900, 1.050, .455)); self.handle(.845, -.545); self.floor(.50, -2.05, 1.95)
+        self.cockpit()
 
     def options(self):
         self.lip('wing_stock', .60, -2.285, .030, .09, 'black')

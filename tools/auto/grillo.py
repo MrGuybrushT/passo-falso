@@ -1,7 +1,7 @@
 """Grillo: compatta sportiva a cinque porte, parafanghi larghi e lama nel paraurti."""
-from carkit import *
+from interior import *
 
-class Grillo(Car):
+class Grillo(Cabin):
     id = 'grillo'; tail_z = 1.72; scale = .92
     axles = (1.335, -1.335); radius = (.327, .327); arch = (.362, .362); wheel_out = (.922, .912); tyre = (.245, .245)
     half = .876; shoulder = .86; slope = -.024; tumble = (.22, 1.6); k_top = .075; k_tail = .045
@@ -9,6 +9,8 @@ class Grillo(Car):
     flare_f = (.062, .43, .64, .90); flare_r = (.052, .50, .66, .96)
     nose_plan = (.070, .36, .56, 2.1); tail_plan = (.045, .28, .60, 2.1)
     cabin = dict(lean=.175, base=1.04, span=.36, front=.16, back=.08, crown=.030, k=.065, fade=(.4, -1.75)); blend = .025
+    seat_at = (.370, .57, .10); floor_y = .54; belt_y = .990; dash = (.92, .970, .50); dash_w = .88; wheel_at = (.370, .890, .385); hoop_z = -.47
+    screen = ((.64, 1.015, .82), (.50, 1.345, .12)); stay = (.50, .995, -1.56); bench = (-.86, -1.13, .66); shelf = (-1.18, -1.84, 1.010); cards = (-1.70, .98)
     grip = (.58, -1.50, 1.60); eye_z = 1.12; beam = (.64, .72, 2.22)
     hood = staticmethod(spline([(2.27, .690), (2.20, .775), (2.05, .832), (1.80, .885), (1.335, .945), (1.1, .975), (.9, .990), (0, .985), (-.8, 1.012), (-1.4, 1.030), (-2.1, 1.030)]))
     nose = staticmethod(spline([(.15, 2.13), (.24, 2.205), (.38, 2.248), (.54, 2.258), (.68, 2.240), (.78, 2.185), (.88, 2.06), (1.0, 1.85)]))
@@ -56,7 +58,8 @@ class Grillo(Car):
         self.window(polygon([(-1, .85), (-1, 1.362), (.20, 1.360), (.48, 1.342), (.545, 1.315), (.700, 1.0), (.700, .85)], .02), lambda p: (p[:, 2] > -.05) & (p[:, 2] < 1.4), XY)
         self.window(polygon([(-1, 1.050), (-1, 1.268), (.30, 1.262), (.500, 1.235), (.605, 1.085), (.585, 1.050)], .02), lambda p: (p[:, 2] < -1.50), XY)
         self.mirror((.945, 1.075, .56), (.098, .064, .062)); self.handle(.875, -.22); self.handle(.900, -1.06)
-        self.floor(.60, -1.92, 2.0)
+        self.floor(.50, -1.92, 2.0)
+        self.cockpit()
 
     def options(self):
         self.lip('wing_stock', .54, -1.810, .012, .26, y=1.300, curve=-.02, tip=.75, drop=.045, slope=.24)

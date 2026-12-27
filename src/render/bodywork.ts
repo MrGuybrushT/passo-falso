@@ -4,10 +4,10 @@ import { clamp } from '../sim/math';
 import type { Piece } from './carAssets';
 
 /** Come reagisce un materiale: la lamiera si graffia, i fari si spengono, il resto si deforma e basta. */
-type Skin = 'panel' | 'lamp' | 'plain';
+type Skin = 'panel' | 'lamp' | 'glass' | 'plain';
 const PANELS = new Set(['paint', 'lower', 'carbon', 'black', 'accent']);
 const LAMPS = new Set(['lens', 'glow', 'red', 'redglow', 'clear']);
-const skinOf = (material: string): Skin => (PANELS.has(material) ? 'panel' : LAMPS.has(material) ? 'lamp' : 'plain');
+const skinOf = (material: string): Skin => (PANELS.has(material) ? 'panel' : LAMPS.has(material) ? 'lamp' : material === 'window' ? 'glass' : 'plain');
 
 /** Ingombro della carrozzeria di serie, in metri dal centro. */
 export interface Hull {
@@ -110,6 +110,12 @@ const DEAD_LAMP = /* glsl */`
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.018, 0.022), step(${SMASHED.toFixed(2)}, hurtHere));
 `;
 
+/** Un vetro lascia passare quello che c'è dietro, non il proprio riflesso: dove riflette diventa opaco. */
+const REFLECTIVE = /* glsl */`
+diffuseColor.a = min(1., diffuseColor.a + dot(outgoingLight, vec3(0.6)));
+#include <opaque_fragment>
+`;
+
 interface Uniforms {
   [name: string]: THREE.IUniform;
   uHurt: THREE.IUniform<number>;
@@ -123,7 +129,8 @@ function wrap(material: THREE.Material, skin: Skin, uniforms: Uniforms): void {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `${COMMON}uniform float uCentre;\n${FOLD}${shader.vertexShader.replace('#include <begin_vertex>', VERTEX)}`;
-    if (skin === 'plain') return;
+    if (skin === 'glass') shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', REFLECTIVE);
+    if (skin === 'plain' || skin === 'glass') return;
     const detail = skin === 'panel' ? localForce(0.35, 1.05) + SCRATCHES : localForce(0.7, 1.2, 0.4) + DEAD_LAMP;
     let fragment = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${detail}`);
     if (skin === 'panel') fragment = fragment.replace('#include <normal_fragment_begin>', CREASED);

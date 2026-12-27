@@ -1,7 +1,7 @@
 """Gufo: supercar a motore centrale, cabina avanzata e lama a contrasto dietro le porte."""
-from carkit import *
+from interior import *
 
-class Gufo(Car):
+class Gufo(Cabin):
     id = 'gufo'; scale = .985; nose_z, tail_z = 1.55, 1.76
     axles = (1.325, -1.325); radius = (.323, .328); arch = (.360, .368); wheel_out = (.932, .940); tyre = (.235, .285)
     half = .905; shoulder = .74; slope = -.045; tumble = (.24, 1.5); bottom = .130; k_top = .070; k_nose = .055; k_tail = .040
@@ -9,6 +9,8 @@ class Gufo(Car):
     flare_f = (.044, .44, .60, .88); flare_r = (.046, .54, .68, .98)
     nose_plan = (.080, .36, .56, 2.1); tail_plan = (.040, .24, .64, 2.1)
     cabin = dict(lean=.205, base=.91, span=.34, front=.18, back=.10, crown=.036, k=.060, fade=(.5, -1.6)); blend = .028
+    seat_at = (.370, .39, .13); floor_y = .37; belt_y = .870; dash = (.98, .795, .60); dash_w = .88; wheel_at = (.370, .715, .485); hoop_z = -.46
+    screen = ((.62, .870, .84), (.45, 1.165, .06)); stay = bench = None; bulkhead = -.60; cards = (-.60, 1.00)
     grip = (.48, -1.45, 1.55); eye_z = 1.16; beam = (.68, .62, 2.26)
     hood = staticmethod(spline([(2.33, .515), (2.25, .585), (2.10, .632), (1.80, .690), (1.325, .757), (1.1, .800), (.90, .832), (0, .835), (-.6, .875), (-1.2, .915), (-1.7, .928), (-2.12, .935)]))
     nose = staticmethod(spline([(.12, 2.19), (.19, 2.270), (.31, 2.318), (.46, 2.324), (.55, 2.300), (.63, 2.215), (.72, 2.03), (.85, 1.72)]))
@@ -57,9 +59,10 @@ class Gufo(Car):
         self.inset(polygon([(-1, 1.00), (.30, .97), (.56, .87), (.59, .98), (.46, 1.165), (-1, 1.185)], .02), lambda p: (p[:, 1] > .74) & (p[:, 2] > .8), XZ, 'black')   # vaschetta dei tergicristalli
         self.window(polygon([(-1, .866), (-1, 1.200), (.18, 1.196), (.40, 1.176), (.465, 1.145), (.690, .82), (.690, .78), (.560, .815), (.300, .856)], .02), lambda p: (p[:, 2] > -.10) & (p[:, 2] < 1.6), XY)
         # Lunotto sul motore.
-        self.window(polygon([(-1, -.690), (.360, -.690), (.400, -.760), (.330, -1.560), (-1, -1.560)], .03), lambda p: p[:, 1] > .92, XZ)
+        self.window(polygon([(-1, -.690), (.360, -.690), (.400, -.760), (.330, -1.560), (-1, -1.560)], .03), lambda p: p[:, 1] > .92, XZ, mat='glass')   # vetro sul motore
         self.mirror((.975, .960, .74), (.092, .056, .062), low='paint'); self.handle(.705, -.33, .08)
-        self.floor(.62, -1.90, 2.05)
+        self.floor(.50, -1.90, 2.05)
+        self.cockpit()
 
     def options(self):
         self.lip('wing_stock', .70, -2.095, .014, .10)
