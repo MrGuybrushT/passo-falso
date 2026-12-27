@@ -77,6 +77,7 @@ Il garage è ipotecato. Il Banchiere accetta cinque rate, senza scadenza e senza
   ![Turbina Ricambi: spedizione gratuita, perché abita nel furgone](docs/immagini/computer.jpg)
 
 - **Pezzi da montare e smontare** in sette punti dell'auto. Si vedono e tornano sullo scaffale. Con una turbina arrivano il manometro, che non serve a niente ed è bellissimo, il sibilo e lo sbuffo quando molli il gas. Tarantola e Cervo ce l'hanno di fabbrica.
+- **Abitacoli** che si vedono dai vetri fumé, in garage e in gara: plancia, volante e sedili. Con l'alleggerimento al livello 3 spariscono poltrone e divanetto, arrivano gusci, cinture e roll-bar. La Libellula, che il tetto non ce l'ha, porta la gabbia fuori, in bella vista.
 - **Classi da E a S**, decise dal cronometro: un collaudatore automatico sale la Tremola con la tua auto e il tempo parla da solo.
 - **Tre schede di assetto** per auto, per passare da una classe all'altra con un clic.
 - **Regolazioni fini** di rapporti, freni, altezza e barre. Le sbloccano i pezzi giusti, e c'è un tasto per tornare indietro e dare la colpa alle gomme.
@@ -164,6 +165,7 @@ Nei menu: frecce e Invio, oppure croce, A per confermare e B per tornare indietr
 | Coppe a tema, regole e avversari | `src/game/cups.ts` |
 | Luce, nebbia e nuvole | `src/render/view.ts`, `src/render/scenery.ts` |
 | Forma di un'auto, dei suoi pezzi e del kit del boss | `tools/auto/<auto>.py`, poi rigenerare |
+| Abitacoli, sedili e gabbia | `tools/auto/interior.py`, con le misure di ogni auto in testa al suo file; poi rigenerare. La cellula della Libellula è in `libellula.py` |
 | Forma dei cerchi | `tools/auto/wheels.py`, poi rigenerare |
 | Quali pezzi si vedono a ogni livello, materiali | `src/render/carModel.ts` |
 | Colori, cerchi e alettoni | `src/game/look.ts` |
@@ -209,7 +211,7 @@ Finché il gioco è in costruzione, una versione nuova può azzerarli. Avvisa, m
 - **Difficoltà:** ce n'è una sola.
 - **Telefono:** il banco di lavoro è pensato per uno schermo largo.
 
-Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md), [gli altri passi](docs/adr/0014-altri-passi.md), [storia, garage e parcheggio](docs/adr/0015-storia-garage-parcheggio.md).
+Le decisioni, con i ripensamenti, sono in [docs/adr](docs/adr): [scelte fondanti](docs/adr/0001-scelte-fondanti.md), [progressione](docs/adr/0002-progressione.md), [officina](docs/adr/0003-officina.md), [giorno e notte](docs/adr/0004-giorno-e-notte.md), [calendario, discesa e derapata](docs/adr/0005-calendario-discesa-derapata.md), [secondo passo e storia lunga](docs/adr/0006-secondo-passo.md), [replay](docs/adr/0007-replay.md), [bot di traverso](docs/adr/0008-bot-di-traverso.md), [guasti e banco prova](docs/adr/0009-guasti-e-banco-prova.md), [suono](docs/adr/0010-suono.md), [quadrante unico](docs/adr/0011-quadrante-unico.md), [danni estetici](docs/adr/0012-danni-estetici.md), [la Tremola vera](docs/adr/0013-tremola-vera.md), [gli altri passi](docs/adr/0014-altri-passi.md), [storia, garage e parcheggio](docs/adr/0015-storia-garage-parcheggio.md), [abitacoli e roll-bar](docs/adr/0016-abitacoli-roll-bar.md).
 
 Il codice l'ha scritto Claude Code. Le idee, le pretese e i guardrail piegati nei collaudi sono di un essere umano.
 

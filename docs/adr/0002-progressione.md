@@ -44,7 +44,7 @@ Le decisioni contrassegnate con (†) sono valori di partenza scelti in fase di 
 
 - Il primo tentativo, carrozzerie generate all'avvio da pochi profili, dava auto poco riconoscibili. I modelli si generano ora fuori dal gioco, con Python (`tools/auto/`), e si distribuiscono come `.glb`. Il codice sostituisce Blender, previsto dall'ADR 0001: le modifiche si leggono nei diff e i modelli si rigenerano con un comando.
 - Nel gioco i modelli sono ridotti in scala fra lo 0 e l'8%, per avvicinarli agli ingombri usati negli urti. Questi ultimi, come tutta la simulazione, non sono cambiati.
-- Ogni auto pesa fra 1,2 e 1,7 MB e conta 70-95 mila triangoli di serie. Una gara ne disegna circa 550 mila in 100 chiamate, strada compresa.
+- Ogni auto pesa fra 1,5 e 2 MB e conta 84-107 mila triangoli di serie, ruote escluse, abitacolo compreso ([ADR 0016](0016-abitacoli-roll-bar.md)). Prima degli abitacoli una gara ne disegnava circa 550 mila in 100 chiamate, strada compresa: il totale non è stato rimisurato.
 
 ### 4. Upgrade
 
